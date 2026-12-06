@@ -805,9 +805,13 @@ function desarquivar(id){
 function arqLinhas(){
   var L=D.obras.filter(function(o){return o.arq}).sort(function(a,b){return String(b.arqData).split('/').reverse().join('').localeCompare(String(a.arqData).split('/').reverse().join(''))})
     .map(function(o){var c=CL[o.cls[0]]||{},a=ACV[o.id]||{};return {cod:o.id,cli:c.nome||'',doc:c.doc||'',obra:o.nome,ano:a.ano||'',em:o.arqData||'',mot:o.arqMotivo||'',acv:!!ACV[o.id],oh:0}});
-  return L.concat(AC.filter(function(a){return /^OH/.test(a.cod)}).sort(function(a,b){return a.cod.localeCompare(b.cod)})
-    .map(function(a){var rem=a.sit==='removida do acervo';return {cod:a.cod,cli:a.cli,doc:'',obra:a.obra,ano:a.ano||'',em:'',mot:rem?'Removida do acervo (não veio no índice)':(a.mot||'Obra antiga (Seagate)'),acv:!rem,oh:1,rem:rem}}));
+  return arqOrdem(L.concat(AC.filter(function(a){return /^OH/.test(a.cod)}).sort(function(a,b){return a.cod.localeCompare(b.cod)})
+    .map(function(a){var rem=a.sit==='removida do acervo';return {cod:a.cod,cli:a.cli,doc:'',obra:a.obra,ano:a.ano||'',em:'',mot:rem?'Removida do acervo (não veio no índice)':(a.mot||'Obra antiga (Seagate)'),acv:!rem,oh:1,rem:rem}})));
 }
+/* Ilacir 06/12 20:30 (mesma ordem do Acervo do Painel): ano mais novo primeiro; no mesmo ano, código maior primeiro; sem ano no fim */
+function arqOrdem(L){var n=function(c){return parseInt(String(c).replace(/\D/g,''),10)||0};
+  return L.sort(function(a,b){var ya=/^\d{4}$/.test(a.ano)?+a.ano:-1,yb=/^\d{4}$/.test(b.ano)?+b.ano:-1;
+    if(ya!==yb)return yb-ya; if(n(a.cod)!==n(b.cod))return n(b.cod)-n(a.cod); return String(b.cod).localeCompare(String(a.cod))})}
 function paneArquivo(){
   if(S.oh&&ACV[S.oh])return fichaOH(ACV[S.oh]);
   var L=arqLinhas(),anos={},cls={};L.forEach(function(r){anos[r.ano||'—']=1;if(r.cli)cls[r.cli]=1});
