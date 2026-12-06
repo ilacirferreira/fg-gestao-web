@@ -2,21 +2,6 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<!--fg-versao--><script>(function(){try{
-var R='ilacirferreira/fg-gestao-web',pg=(location.pathname.split('/').pop()||'index.html'),
-ss=function(k,v){try{if(v===undefined)return sessionStorage.getItem(k);sessionStorage.setItem(k,v)}catch(e){}},
-ult=0,pub=Date.parse(document.lastModified)||Date.now();
-function ver(){if(Date.now()-ult<120000)return;ult=Date.now();
-fetch('https://api.github.com/repos/'+R+'/commits?path='+encodeURIComponent(pg)+'&per_page=1',{cache:'no-store'})
-.then(function(r){return r.ok?r.json():null}).then(function(a){if(!a||!a[0])return;
-var sha=a[0].sha.slice(0,7),dt=Date.parse(a[0].commit.committer.date),ida=Date.now()-dt;
-if(dt<=pub+5000||new URLSearchParams(location.search).get('v')===sha)return;
-if(ida<120000){setTimeout(function(){ult=0;ver()},120000-ida+5000);return}
-if(ss('fgv_'+pg)===sha)return;ss('fgv_'+pg,sha);
-var u=new URL(location.href);u.searchParams.set('v',sha);location.replace(u.toString());
-}).catch(function(){})}
-ver();document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')ver()});
-}catch(e){}})();</script><!--/fg-versao-->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FG Gestão – Clientes e Projetos</title>
 <style>
@@ -277,8 +262,9 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return
 function brl(v){return 'R$ '+(Math.round(v*100)/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function nrm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()}
 function toast(t){var e=document.getElementById('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove('on')},2600)}
-var CL={},OB={};
+var CL={},OB={},AC=[],ACV={};
 function aplica(d){D=d;CL={};OB={};D.clientes.forEach(function(c){CL[c.id]=c});D.obras.forEach(function(o){OB[o.id]=o});HOJE=d.hoje;
+  AC=d.acervo||[];ACV={};AC.forEach(function(a){ACV[a.cod]=a});
   document.getElementById('usr').textContent=(d.ambiente==='TESTE'?'TESTE · ':'')+d.usuario;}
 /* chamada ao servidor: grava, recarrega tudo e redesenha */
 function srv(fn,args,ok,msg){
@@ -405,6 +391,9 @@ function linhas(){
       }else cliLinhas(L,it.c,1,pf[0]);
     });
   });
+  /* Ilacir 05/12: 3º grupo "Arquivados (N)" — abre a lista na aba Arquivo */
+  var nA=D.obras.filter(function(o){return o.arq}).length+AC.filter(function(a){return /^OH/.test(a.cod)&&a.sit!=='removida do acervo'}).length;
+  L.push({k:'F:arq',n:0,ic:IC.pasta,nm:'Arquivados ('+nA+')',b:1,exp:false,sel:S.aba==='arquivo',act:{t:'arq'}});
   return L;
 }
 function cliLinhas(L,c,n,pk){
@@ -471,6 +460,7 @@ function descartar(seguir){
 }
 function seleciona(a){
   if(S.edit){descartar(function(){seleciona(a)});return}
+  if(a.t==='arq'){S.aba='arquivo';S.oh='';S.pgArq=0;desenha();return}
   S.edit=false;
   S.sel={t:a.t,id:a.id,cl:a.cl};S.aba=a.aba||S.aba;S.pgPar=0;
   if(a.t==='obra'){var pk=pastaDe(OB[a.id]);S.open['F:'+pk]=1;S.open['C:'+pk+':'+a.cl]=1;S.open['G:'+pk+':'+grupoDe(CL[a.cl])]=1}
@@ -491,6 +481,7 @@ function desenhaPainel(){
   var tags='';
 
   var mov=!o?'':o.arq?'<button class="btn pri" onclick="desarquivar(\''+o.id+'\')">Desarquivar</button>':(pastaDe(o)==='and'?'<button class="btn ok" onclick="moverProjeto()">Mover para Concluídos</button>':'<button class="btn pri" onclick="moverProjeto()">Voltar para Em Andamento</button>')+'<button class="btn" onclick="arquivar()">Arquivar Projeto</button>';
+  if(o&&ACV[o.id])tags+='<span class="tag t-ok">No Acervo</span>';
   if(o&&o.arq)tags+='<span class="tag t-gray">Arquivado em '+esc(o.arqData)+' · '+esc(o.arqMotivo)+'</span>';
   if(t.conferir>0)tags+='<span class="tag t-warn">'+brl(t.conferir)+' a conferir</span>';
   if(t.permuta>0)tags+='<span class="tag t-perm">Permuta '+brl(t.permuta)+'</span>';
@@ -506,12 +497,21 @@ function desenhaPainel(){
          ['Recebido confirmado (líquido)',brl(t.recebido),'color:#1E5E38',pct(t.recebido),'#2E7D4F',t.faturadaSemBaixa?t.faturadaSemBaixa+' NF antigas a conciliar com o extrato':''],
          ['A receber em dinheiro (bruto)',brl(t.receber),'color:#163F75',pct(t.receber),'#1F5FAD',t.abertas?t.abertas+' parcela(s) em aberto':'nada em aberto']];
   document.getElementById('kpis').innerHTML=k.map(function(x){return '<div class="box kpi"><small>'+x[0]+'</small><b style="'+x[2]+'">'+x[1]+'</b><em>'+(x[5]||'&nbsp;')+'</em><div class="bar"><span style="width:'+x[3]+'%;background:'+x[4]+'"></span></div></div>'}).join('');
+  /* Ilacir 05/12: dentro do Arquivo o topo fica neutro (nunca valores de outro projeto); ao abrir um arquivado, o topo é o dele */
+  if(S.aba==='arquivo'){
+    var nOB=D.obras.filter(function(x){return x.arq}).length,nOH=AC.filter(function(a){return /^OH/.test(a.cod)&&a.sit!=='removida do acervo'}).length,nRem=AC.filter(function(a){return a.sit==='removida do acervo'}).length,nAc=AC.length-nRem;
+    var oh=S.oh&&ACV[S.oh];
+    document.getElementById('head').innerHTML='<div style="display:flex;flex-direction:column;gap:1px;min-width:0"><span class="crumb">Arquivo</span><span class="headtitle">'+(oh?esc(oh.cod+' '+oh.obra):'Arquivo — '+(nOB+nOH)+((nOB+nOH)===1?' projeto':' projetos'))+'</span><span class="crumb">'+(oh?'Obra antiga · Só Consulta · '+esc(oh.cli):'Sem valores aqui: ao abrir um projeto arquivado, o topo mostra os números dele')+'</span></div>';
+    document.getElementById('pgbarAc').innerHTML='';
+    document.getElementById('kpis').innerHTML=[['Projetos arquivados',nOB],['Obras antigas (OH)',nOH],['No Acervo do Seagate',nAc],['Removidas do acervo',nRem]].map(function(x){return '<div class="box kpi"><small>'+x[0]+'</small><b>'+x[1]+'</b><em>&nbsp;</em></div>'}).join('');
+  }
   // abas
   document.getElementById('tabs').innerHTML=ab.map(function(a){return '<button class="tab'+(a[0]===S.aba?' on':'')+'" data-a="'+a[0]+'" type="button">'+a[1]+'</button>'}).join('');
   tabsCabe();
   var P=document.getElementById('pane');
   P.innerHTML=({obra:paneObra,cliente:paneCliente,contrato:paneContrato,financeiro:paneFinanceiro,notas:paneNotas,documentos:paneDocs,historico:paneHist,emails:paneEmails,tickets:paneTickets,obras:paneObras,contatos:paneContatos,arquivo:paneArquivo})[S.aba](c,o,t);
   if(S.aba==='financeiro'||S.aba==='obras'||S.aba==='notas')ajustaTabela();
+  if(S.aba==='arquivo'&&!S.oh)arqPinta();
   // barra de status
   var all=tot([].concat.apply([],D.obras.map(function(x){return x.parc})),0);
   if(document.getElementById('status'))document.getElementById('status').innerHTML='<span>Carteira: a receber em dinheiro '+brl(all.receber)+'</span><span>A conferir '+brl(all.conferir)+'</span><span>Permutas '+brl(all.permuta)+'</span><span>Selecionado: '+esc(o?o.id+' · '+o.nome:c.id+' · '+c.nome)+'</span><span>Base: Cadastro Único · NF 1–148 · BB até 30/10</span>';
@@ -800,12 +800,102 @@ function desarquivar(id){
   var o=OB[id];fecharModal();marca();
   srv('pjDesarquivar',[id],function(){seleciona({t:'obra',id:id,cl:o.cls[0],aba:'obra'})},'Projeto desarquivado');
 }
-function paneArquivo(){var L=D.obras.filter(function(o){return o.arq}).sort(function(a,b){return String(b.arqData).split('/').reverse().join('').localeCompare(String(a.arqData).split('/').reverse().join(''))});
-  var pg=S.pgArq||0,n=Math.max(1,Math.ceil(L.length/12)),f=L.slice(pg*12,pg*12+12);
-  var h='<div class="secthead"><b>Arquivo — projetos arquivados</b><span class="sp"></span><span class="crumb" style="display:inline">do mais novo para o mais velho · nada é apagado</span></div>';
+/* ---------- Arquivo (Ilacir 05/12/2026): lista compacta, uma linha por projeto, 50 por página ----------
+ * Projetos OB arquivados + obras antigas OH do Acervo (Seagate). OH = Só Consulta: não entram em nenhum número; cliente só como texto. */
+function arqLinhas(){
+  var L=D.obras.filter(function(o){return o.arq}).sort(function(a,b){return String(b.arqData).split('/').reverse().join('').localeCompare(String(a.arqData).split('/').reverse().join(''))})
+    .map(function(o){var c=CL[o.cls[0]]||{},a=ACV[o.id]||{};return {cod:o.id,cli:c.nome||'',doc:c.doc||'',obra:o.nome,ano:a.ano||'',em:o.arqData||'',mot:o.arqMotivo||'',acv:!!ACV[o.id],oh:0}});
+  return L.concat(AC.filter(function(a){return /^OH/.test(a.cod)}).sort(function(a,b){return a.cod.localeCompare(b.cod)})
+    .map(function(a){var rem=a.sit==='removida do acervo';return {cod:a.cod,cli:a.cli,doc:'',obra:a.obra,ano:a.ano||'',em:'',mot:rem?'Removida do acervo (não veio no índice)':(a.mot||'Obra antiga (Seagate)'),acv:!rem,oh:1,rem:rem}}));
+}
+function paneArquivo(){
+  if(S.oh&&ACV[S.oh])return fichaOH(ACV[S.oh]);
+  var L=arqLinhas(),anos={},cls={};L.forEach(function(r){anos[r.ano||'—']=1;if(r.cli)cls[r.cli]=1});
+  var op=function(v,sel){return '<option'+(v===sel?' selected':'')+'>'+esc(v)+'</option>'};
+  var h='<div class="secthead" style="gap:8px"><b id="arqTit">Arquivo</b><span class="sp"></span>'+
+    '<input id="arqQ" placeholder="Procurar código, cliente, obra" value="'+esc(S.arqQ||'')+'" style="width:230px;height:30px;border:1px solid var(--line);border-radius:3px;padding:0 10px">'+
+    '<select id="arqAno" style="height:30px">'+op('Ano: Todos',S.arqAno)+Object.keys(anos).sort(function(a,b){return a==='—'?1:b==='—'?-1:b.localeCompare(a)}).map(function(a){return op(a,S.arqAno)}).join('')+'</select>'+
+    '<select id="arqSit" style="height:30px">'+['Situação: Ativas','Removidas do Acervo','Todas'].map(function(v){return op(v,S.arqSit||'Situação: Ativas')}).join('')+'</select>'+
+    '<select id="arqCli" style="height:30px;max-width:190px">'+op('Cliente: Todos',S.arqCli)+Object.keys(cls).sort(function(a,b){return a.localeCompare(b)}).map(function(c){return op(c,S.arqCli)}).join('')+'</select>'+
+    '<button class="btn" onclick="novoAntigo(\'csv\',1)" title="Importa o Indice Obras.csv de novo: atualiza pelo código e só cria as novas; nada é duplicado nem apagado">Atualizar do Índice</button><button class="btn pri" onclick="novoAntigo()">+ Obra Antiga</button></div>';
   if(!L.length)return h+'<div class="info">O Arquivo está vazio.</div>';
-  h+='<div style="display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,minmax(70px,auto));gap:8px;flex:1">'+f.map(function(o){return '<div class="box" style="padding:8px 12px;cursor:pointer" onclick="abrirArquivado(\''+o.id+'\')"><div style="font-weight:600;color:#A3271B;white-space:nowrap">'+esc(o.nome)+'</div><div style="font-size:12px;color:#4A5565;white-space:nowrap">'+o.id+' · '+esc(CL[o.cls[0]].nome)+'</div><div style="font-size:12px;white-space:nowrap">Arquivado em '+esc(o.arqData)+' · '+esc(o.arqMotivo)+'</div></div>'}).join('')+'</div>';
-  return h+'<div class="pgbar" style="justify-content:flex-end;gap:6px">Página '+(pg+1)+' de '+n+' <button class="mini" '+(pg?'':'disabled')+' onclick="S.pgArq--;desenha()">◀</button><button class="mini" '+(pg<n-1?'':'disabled')+' onclick="S.pgArq++;desenha()">▶</button></div>'}
+  h+='<div style="flex:1;min-height:0;overflow-y:auto;border:1px solid var(--line2)"><table class="arqT" style="width:100%;white-space:nowrap;border-collapse:collapse;table-layout:fixed;font-size:13px"><thead><tr style="position:sticky;top:0;background:#EEF1F4">'+
+    '<th style="width:80px">Código</th><th style="width:14%">Cliente</th><th>Obra</th><th style="width:48px">Ano</th><th style="width:100px;white-space:nowrap">Arquivado em</th><th style="width:12%">Motivo</th><th style="width:82px">Acervo</th><th style="width:272px"></th></tr></thead><tbody id="arqTb"></tbody></table></div>'+
+    '<div class="pgbar" style="justify-content:flex-end;gap:6px" id="arqPg"></div>';
+  return h;
+}
+function arqPinta(){
+  var tb=document.getElementById('arqTb');if(!tb)return;
+  var q=nrm(S.arqQ||''),fa=S.arqAno&&S.arqAno!=='Ano: Todos'?S.arqAno:'',fc=S.arqCli&&S.arqCli!=='Cliente: Todos'?S.arqCli:'';
+  /* Ilacir 06/12 09:04: as "removida do acervo" ficam escondidas; só aparecem escolhendo Situação = Removidas do Acervo (ou Todas) */
+  var fs=S.arqSit||'Situação: Ativas';
+  var L=arqLinhas().filter(function(r){return (fs==='Todas'||(fs==='Removidas do Acervo'?!!r.rem:!r.rem))&&(!q||nrm([r.cod,r.cli,r.doc,r.obra,r.ano,r.mot].join(' ')).indexOf(q)>=0)&&(!fa||(r.ano||'—')===fa)&&(!fc||r.cli===fc)});
+  var PG=50,n=Math.max(1,Math.ceil(L.length/PG));S.pgArq=Math.min(S.pgArq||0,n-1);var pg=S.pgArq,f=L.slice(pg*PG,pg*PG+PG);
+  var td='padding:3px 6px;border-bottom:1px solid var(--line2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+  tb.innerHTML=f.map(function(r){
+    var ab=S.arqAberto===r.cod,ac=ACV[r.cod]||{};
+    var det=ab?'<tr><td colspan="8" style="padding:6px 10px 8px 28px;background:#F6F8FB;border-bottom:1px solid var(--line2);white-space:normal;font-size:13px">'+
+      '<b>Cliente:</b> '+esc(r.cli||'—')+(r.doc?' ('+esc(r.doc)+')':'')+' &nbsp;·&nbsp; <b>Obra:</b> '+esc(r.obra)+' &nbsp;·&nbsp; <b>Ano:</b> '+esc(r.ano||'—')+
+      '<br><b>Motivo:</b> '+esc(r.mot||'—')+(r.acv?'<br><b>Pasta no Seagate:</b> '+esc(ac.pasta||'—')+' &nbsp;·&nbsp; <b>Entrou no Acervo em:</b> '+esc(ac.em||'—'):'')+
+      (r.oh?'<br><span style="color:#6A7684">Só Consulta: não entra em recebimentos, rateio, relatórios nem impostos.</span>':'')+'</td></tr>':'';
+    var tr=r.rem?'<tr style="color:#8A94A3;background:#F3F4F6" title="Removida do acervo: estava no índice v1 e não veio no índice atual (nada foi apagado)">':'<tr>';
+    return tr+'<td class="mono" style="'+td+';color:'+(r.rem?'#8A94A3':'#A3271B')+';font-weight:600;cursor:pointer" title="Clique para ver o detalhe" onclick="S.arqAberto=S.arqAberto===\''+r.cod+'\'?\'\':\''+r.cod+'\';arqPinta()">'+(ab?'▾ ':'▸ ')+r.cod+'</td><td style="'+td+'" title="'+esc(r.cli)+'">'+esc(r.cli)+'</td><td style="'+td+'" title="'+esc(r.obra)+'">'+esc(r.obra)+'</td><td style="'+td+'">'+esc(r.ano||'—')+'</td><td style="'+td+'">'+esc(r.em||'—')+'</td>'+
+      '<td style="'+td+'" title="'+esc(r.mot)+'">'+esc(r.mot||'—')+'</td><td style="'+td+'">'+(r.rem?'<span class="tag t-gray">Removida</span>':r.acv?'<span class="tag t-ok">No Acervo</span>':'—')+'</td><td style="'+td+'">'+
+      '<button class="btn" style="min-height:22px" onclick="'+(r.oh?'abrirOH(\''+r.cod+'\')':'abrirArquivado(\''+r.cod+'\')')+'">Abrir</button> '+
+      (r.oh?'<span class="tag t-gray">Só Consulta</span> ':'<button class="btn pri" style="min-height:22px" onclick="desarquivar(\''+r.cod+'\')">Desarquivar</button> ')+
+      (r.acv?'<button class="btn" style="min-height:22px;opacity:.45;cursor:not-allowed" disabled title="Fica ativo quando o FG Painel tiver o Acervo">Abrir Pasta</button>':'')+'</td></tr>'+det}).join('')||'<tr><td colspan="8" style="padding:10px;color:#7A8594">Nada encontrado.</td></tr>';
+  document.getElementById('arqTit').textContent='Arquivo — '+L.length+(L.length===1?' projeto':' projetos');
+  document.getElementById('arqPg').innerHTML='Página '+(pg+1)+' de '+n+' ('+(L.length?pg*PG+1:0)+'–'+Math.min(L.length,pg*PG+PG)+' de '+L.length+') <button class="mini" '+(pg?'':'disabled')+' onclick="S.pgArq--;arqPinta()">◀</button><button class="mini" '+(pg<n-1?'':'disabled')+' onclick="S.pgArq++;arqPinta()">▶</button>';
+  var qi=document.getElementById('arqQ');qi.oninput=function(){S.arqQ=qi.value;S.pgArq=0;arqPinta()};
+  document.getElementById('arqAno').onchange=function(){S.arqAno=this.value;S.pgArq=0;arqPinta()};
+  document.getElementById('arqSit').onchange=function(){S.arqSit=this.value;S.pgArq=0;arqPinta()};
+  document.getElementById('arqCli').onchange=function(){S.arqCli=this.value;S.pgArq=0;arqPinta()};
+}
+function abrirOH(cod){marca();S.oh=cod;desenha()}
+function fichaOH(a){
+  var lin=function(r,v){return '<div class="fld"><label>'+r+'</label><div style="padding:6px 0">'+esc(v||'—')+'</div></div>'};
+  return '<div class="secthead"><b>'+esc(a.cod)+' — '+esc(a.obra)+'</b><span class="tag t-gray">Só Consulta</span><span class="tag t-ok">No Acervo</span><span class="sp"></span><button class="btn" onclick="S.oh=\'\';desenha()">‹ Voltar à Lista</button><button class="btn" style="opacity:.45;cursor:not-allowed" disabled title="Fica ativo quando o FG Painel tiver o Acervo">Abrir Pasta</button></div>'+
+    '<div class="mgrid">'+lin('Código',a.cod)+lin('Cliente',a.cli)+lin('Obra',a.obra)+lin('Ano',a.ano)+lin('Pasta no Seagate',a.pasta)+lin('Entrou no Acervo em',a.em)+'</div>'+
+    '<div class="info">Obra antiga, só para consulta: não entra em recebimentos, rateio, relatórios nem impostos. Os arquivos (TQS, ENVIADOS, FOTOS) ficam no Seagate e vão abrir pelo FG Painel no botão "Abrir Pasta".</div>';
+}
+/* + Novo Projeto Antigo: importar o "Indice Obras.csv" (Codigo;Cliente;Obra;Ano;Pasta, UTF-8) ou cadastrar uma obra. Prévia antes de gravar. */
+function lerIndiceCsv(txt){
+  txt=String(txt).replace(/^﻿/,'');var ls=txt.split(/\r?\n/).filter(function(l){return l.trim()});
+  var cel=function(l){var r=[],c='',q=false;for(var i=0;i<l.length;i++){var ch=l[i];if(q){if(ch==='"'&&l[i+1]==='"'){c+='"';i++}else if(ch==='"')q=false;else c+=ch}else if(ch==='"')q=true;else if(ch===';'){r.push(c);c=''}else c+=ch}r.push(c);return r.map(function(x){return x.trim()})};
+  var cab=cel(ls[0]||'').map(function(x){return nrm(x)}),ix=function(n){return cab.indexOf(n)};
+  if(ix('codigo')<0||ix('obra')<0)throw new Error('O arquivo precisa das colunas Codigo;Cliente;Obra;Ano;Pasta (separador ;).');
+  return ls.slice(1).map(function(l){var v=cel(l);return {codigo:v[ix('codigo')]||'',cliente:v[ix('cliente')]||'',obra:v[ix('obra')]||'',ano:ix('ano')>=0?v[ix('ano')]||'':'',pasta:ix('pasta')>=0?v[ix('pasta')]||'':''}});
+}
+function novoAntigo(modo,atu){
+  modo=modo||'csv';
+  document.getElementById('mt').textContent=atu?'Atualizar do Índice de Obras':'Novo Projeto Antigo';
+  var bt='<div style="display:flex;gap:8px;margin-bottom:10px"><button class="btn'+(modo==='csv'?' pri':'')+'" onclick="novoAntigo(\'csv\')">Importar do Índice de Obras (CSV)</button><button class="btn'+(modo==='um'?' pri':'')+'" onclick="novoAntigo(\'um\')">Cadastrar Uma Obra</button></div>';
+  if(modo==='csv'){
+    document.getElementById('mbody').innerHTML=bt+'<div class="fld"><label>Arquivo "Indice Obras.csv" (Codigo;Cliente;Obra;Ano;Pasta)</label><input type="file" id="acArq" accept=".csv,text/csv"></div><div id="acPrev"></div>';
+    document.getElementById('mfoot').innerHTML='<button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" id="acOk" disabled>Importar</button>';
+    document.getElementById('acArq').onchange=function(){var f=this.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){
+      var linhas;try{linhas=lerIndiceCsv(rd.result)}catch(e){document.getElementById('acPrev').innerHTML='<div class="info" style="background:#FCEBD3">'+esc(e.message)+'</div>';return}
+      document.getElementById('acPrev').innerHTML='<div class="info">Conferindo '+linhas.length+' linhas…</div>';
+      google.script.run.withSuccessHandler(function(r){
+        var t='<table style="width:100%;font-size:13px;border-collapse:collapse;margin-top:8px"><tr style="background:#EEF1F4"><th>Código</th><th>Cliente</th><th>Obra</th><th>Ano</th><th>Situação</th></tr>'+
+          r.amostra.map(function(x){return '<tr><td class="mono">'+esc(x.codigo)+'</td><td>'+esc(x.cliente)+'</td><td>'+esc(x.obra)+'</td><td>'+esc(x.ano||'—')+'</td><td><span class="tag t-ok">entra como arquivada</span></td></tr>'}).join('')+
+          r.ligar.map(function(x){return '<tr><td class="mono">'+esc(x.codigo)+'</td><td colspan="2">'+esc(x.nome)+'</td><td></td><td><span class="tag t-gray">já existe ('+esc(x.fase)+') — só liga ao Acervo</span></td></tr>'}).join('')+'</table>';
+        t+=r.amostraAtualizar.length?'<table style="width:100%;font-size:13px;border-collapse:collapse;margin-top:8px"><tr style="background:#EEF1F4"><th>Código</th><th>Obra</th><th>Muda</th></tr>'+r.amostraAtualizar.map(function(x){return '<tr><td class="mono">'+esc(x.codigo)+'</td><td>'+esc(x.obra)+'</td><td><span class="tag t-warn">'+esc(x.muda.join(', '))+'</span></td></tr>'}).join('')+'</table>':'';
+        document.getElementById('acPrev').innerHTML=t+'<div class="info"><b>'+r.novas+'</b> obras OH novas · <b>'+r.ligar.length+'</b> projeto(s) existente(s) ligado(s) ao Acervo · <b>'+r.atualizar+'</b> a atualizar pelo código · '+r.repetidas+' sem mudança · '+r.erros.length+' com erro'+
+          (r.erros.length?'<br>'+r.erros.slice(0,8).map(function(e){return 'linha '+e.linha+': '+esc(e.motivo)}).join('<br>'):'')+'<br><b>Só Consulta:</b> não entram em recebimentos, rateio, relatórios nem impostos; o cliente fica só como texto. Nada é duplicado nem apagado.</div>';
+        var ok=document.getElementById('acOk');ok.disabled=!(r.novas+r.ligar.length+r.atualizar);ok.textContent=r.novas?'Importar '+r.novas+' Obras'+(r.atualizar?' e Atualizar '+r.atualizar:''):'Atualizar '+r.atualizar+' Obras';
+        if(!D.acervoLigado){ok.disabled=true;ok.title='Importação desligada até o índice v2 (Ilacir 05/12)';ok.textContent='Importação Desligada (só prévia)'}
+        ok.onclick=function(){fecharModal();marca();srv('pjAcervoImportar',[linhas],function(x){S.aba='arquivo';S.oh=''},'Acervo importado')};
+      }).withFailureHandler(function(e){document.getElementById('acPrev').innerHTML='<div class="info" style="background:#FCEBD3">'+esc(e.message||e)+'</div>'}).pjAcervoPrevia(linhas);
+    };rd.readAsText(f,'UTF-8')};
+  }else{
+    document.getElementById('mbody').innerHTML=bt+'<div class="mgrid"><div class="fld"><label>Código (OH0000)</label><input id="acC"></div><div class="fld"><label>Cliente (só texto)</label><input id="acL"></div><div class="fld"><label>Obra</label><input id="acO"></div><div class="fld"><label>Ano</label><input id="acA" placeholder="vazio = —"></div><div class="fld" style="grid-column:span 2"><label>Pasta no Seagate</label><input id="acP"></div></div><div class="info">Só Consulta: não entra em nenhum número do sistema.</div>';
+    document.getElementById('mfoot').innerHTML='<button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" id="acOk"'+(D.acervoLigado?'':' disabled title="Importação desligada até o índice v2"')+'>Salvar</button>';
+    document.getElementById('acOk').onclick=function(){var v=function(i){return document.getElementById(i).value};var d={codigo:v('acC'),cliente:v('acL'),obra:v('acO'),ano:v('acA'),pasta:v('acP')};fecharModal();marca();srv('pjAcervoNova',[d],function(){S.aba='arquivo';S.oh=''},'Obra antiga salva')};
+  }
+  document.querySelector('#modal .mbox').style.width='min(980px,100%)';
+  abrirModal();
+}
 function abrirArquivo(){
   var L=D.obras.filter(function(o){return o.arq});
   document.getElementById('mt').textContent='Arquivo — projetos arquivados';
@@ -974,6 +1064,8 @@ onAuthStateChanged(auth, async u => {
     const s = await getDoc(doc(db, 'paginas', 'projetos'));
     if (!s.exists()) throw new Error('a cópia desta página ainda não foi gravada.');
     window.__FGD = JSON.parse(s.get('json'));
+    /* Ilacir 12/11 10:17: Tickets abre na hora com a lista da própria pessoa (tickets/<email>, só ela lê); o servidor confere depois */
+    if (s.ref && s.ref.id === 'tickets') { try { const st = await getDoc(doc(db, 'tickets', String(u.email || '').toLowerCase())); if (st.exists()) { const dd = JSON.parse(st.get('json')); dd.daCopia = 1; window.__FGD = dd; } } catch (e) {} }
     const quando = s.get('atualizado') ? s.get('atualizado').toDate() : null;
     if (!rodou) { rodou = true; const sc = document.createElement('script'); sc.textContent = $('fgMain').textContent; document.body.appendChild(sc);
       const irVelho = window.FG_ir; window.FG_ir = function (pg, extra, semPilha) { if (WEB.indexOf(pg) >= 0) { location.href = pg + '.html' + (extra ? '?' + String(extra).replace(/^&/, '') : ''); return; } return irVelho(pg, extra, semPilha); };
@@ -1029,58 +1121,6 @@ onAuthStateChanged(auth, async u => {
     $('fgMsg').textContent = /permission|insufficient/i.test(e.message) ? 'Esta conta (' + u.email + ') não tem acesso. Entre com a conta autorizada.' : 'Não abriu: ' + e.message;
   }
 });
-</script>
-<script id="fg-formatos">
-/* Ilacir 13/11/2026 08:37: "corrija as formatações de CPF, CEP, reais... têm que ser corrigidas automaticamente pelo painel,
-   independentemente de como o usuário digita". Vale para TODAS as páginas: o campo é reconhecido pelo rótulo
-   (CPF, CNPJ, CPF/CNPJ, CEP, R$ / Valor) ou por data-fmt="doc|cep|reais". CPF/CNPJ e CEP formatam enquanto digita;
-   valores em reais formatam ao sair do campo (1.234,56). */
-(function () {
-  if (window.__fgFormatos) return; window.__fgFormatos = 1;
-  function so(v) { return String(v || '').replace(/\D/g, ''); }
-  function doc(v) {
-    var d = so(v).slice(0, 14);
-    if (d.length <= 11) return d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2');
-    return d.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d{1,2})$/, '$1-$2');
-  }
-  function cep(v) { var d = so(v).slice(0, 8); return d.length > 5 ? d.slice(0, 5) + '-' + d.slice(5) : d; }
-  function num(s) {
-    s = String(s || '').replace(/[R$\s]/g, '');
-    if (!s) return null;
-    if (/,/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
-    else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
-    var n = Number(s); return isFinite(n) ? n : null;
-  }
-  function reais(v) { var n = num(v); return n === null ? v : n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false }); }   // sem ponto de milhar dentro do campo: as telas leem 3551,41
-  function rotulo(e) {
-    var t = '';
-    try { if (e.labels && e.labels.length) t = e.labels[0].textContent; } catch (x) {}
-    if (!t && e.id) { var l = document.querySelector('label[for="' + e.id + '"]'); if (l) t = l.textContent; }
-    if (!t && e.parentElement && e.parentElement !== document.body && e.parentElement.querySelectorAll('input,select,textarea').length === 1) { var p = e.parentElement.querySelector('label'); if (p) t = p.textContent; }
-    return String(t || e.getAttribute('placeholder') || '');
-  }
-  function tipo(e) {
-    if (!e || e.tagName !== 'INPUT' || e.readOnly || e.disabled || /^(checkbox|radio|date|number|email|search|password)$/i.test(e.type)) return '';
-    var f = e.getAttribute('data-fmt'); if (f) return f === 'nao' ? '' : f;
-    var r = rotulo(e);
-    if (/buscar|procurar|pesquis/i.test(r + ' ' + (e.getAttribute('placeholder') || '')) || e.id === 'q') return '';
-    if (/\bCPF\b|\bCNPJ\b/.test(r)) return 'doc';
-    if (/\bCEP\b/.test(r)) return 'cep';
-    if (/R\$|\bvalor\b/i.test(r) && !/%|percent|al[ií]quota|quantidade|qtd/i.test(r)) return 'reais';
-    return '';
-  }
-  function aplica(e, final) {
-    var t = tipo(e); if (!t) return;
-    var v = e.value, n = t === 'doc' ? doc(v) : t === 'cep' ? cep(v) : (final ? reais(v) : v);
-    if (n !== v) { e.value = n; if (final) { try { e.dispatchEvent(new Event('change', { bubbles: true })); } catch (x) {} } }
-  }
-  document.addEventListener('input', function (ev) { var e = ev.target, t = tipo(e); if (t === 'doc' || t === 'cep') { var fim = e.selectionStart === e.value.length; aplica(e, false); if (fim) try { e.setSelectionRange(e.value.length, e.value.length); } catch (x) {} } }, true);
-  document.addEventListener('focusout', function (ev) { aplica(ev.target, true); }, true);
-  /* campos que já vêm preenchidos (ex.: CPF do cadastro) também aparecem formatados */
-  function todos() { [].forEach.call(document.querySelectorAll('input'), function (e) { if (document.activeElement !== e) { var t = tipo(e); if (t) { var v = e.value, n = t === 'doc' ? doc(v) : t === 'cep' ? cep(v) : reais(v); if (v && n !== v) e.value = n; } } }); }
-  var pend = 0; if (window.MutationObserver) new MutationObserver(function () { if (pend) return; pend = 1; setTimeout(function () { pend = 0; todos(); }, 50); }).observe(document.documentElement, { childList: true, subtree: true });
-  window.FG_fmt = { doc: doc, cep: cep, reais: reais, num: num };
-})();
 </script>
 </body>
 </html>
