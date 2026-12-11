@@ -468,11 +468,36 @@ function pgLine(t){var n=Math.max(1,Math.ceil(t/PT));if(n<2)return '';return '<d
 function ajustaTabela(){if(AJT)return;var cabe=function(){var x=document.getElementById('tw');return !x||x.scrollHeight<=x.clientHeight+1};if(!document.getElementById('tw'))return;AJT=1;try{var n=0;while(cabe()&&n++<40){var tot=document.querySelectorAll('#tw tbody tr').length;if(tot<PT)break;PT++;desenhaPainel()}n=0;while(!cabe()&&PT>3&&n++<40){PT--;desenhaPainel()}}finally{AJT=0}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function toast(t){var e=document.getElementById('toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(function(){e.classList.remove('on')},2800)}
-var TB=[['Voltar','voltar',''],['Início','inicio',''],['Nova Solicitação','novaSol','novo'],['Novo E-mail','novoEmail','novo'],['Procurar em Tudo','procurar',''],['Sair','sair','']];
+var TB=[['Voltar','voltar',''],['Início','inicio',''],['Entregar','entregar','novo'],['Nova Solicitação','novaSol','novo'],['Novo E-mail','novoEmail','novo'],['Procurar em Tudo','procurar',''],['Sair','sair','']];
 if(D&&D.equipe)TB=TB.filter(function(b){return b[1]==='voltar'||b[1]==='inicio'||b[1]==='procurar'});
 function desenhaToolbar(){document.getElementById('toolbar').innerHTML=TB.map(function(b){return '<button class="tb '+b[2]+'" onclick="'+b[1]+'()">'+b[0]+'</button>'}).join('')}
 function voltar(){if(!S.hist.length){toast('Nada para voltar.');return}S.sel=JSON.parse(S.hist.pop());desenha()}
 function inicio(){S.hist=[];S.sel={t:'hoje'};desenha()}
+/* ---------- Entregar (Ilacir 11/12: "entregar extratos e também outros documentos, logo na inicial do Gestão") ---------- */
+function abrirModal(t,b,bt){document.getElementById('mt').textContent=t;document.getElementById('mbody').innerHTML=b;document.getElementById('mfoot').innerHTML=(bt||[]).map(function(x){return '<button class="btn '+x[2]+'" onclick="'+x[1]+'">'+x[0]+'</button>'}).join('');document.getElementById('modal').classList.add('on')}
+function fecharModal(){document.getElementById('modal').classList.remove('on')}
+function brlE(v){return (v<0?'− ':'')+'R$ '+(Math.round(Math.abs(v)*100)/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}
+var ENTF=null;
+function entregar(){abrirModal('Entregar documento','<div class="drop" id="entDrop" onclick="entEscolher()" style="cursor:pointer;border:2px dashed #9DB3C8;border-radius:8px;padding:22px;text-align:center;color:#2B3A4A">Arraste aqui o documento ou toque para escolher.<br><small>Extrato do BB (PDF, Excel ou CSV) · Nota fiscal (PDF ou XML do ISSNet) · outros documentos<br>Também vale mandar por e-mail para <b>fgengenhariadf+entrada@gmail.com</b>.</small></div><div class="info dica" style="margin-top:8px">O Gestão lê, mostra aqui o que vai fazer e só grava quando você tocar em <b>Lançar</b>. O que ele não reconhecer vira lembrete <b>a verificar</b> nesta tela.</div><div id="entPrev"></div>',[['Cancelar','fecharModal()','']]);setTimeout(function(){var d=document.getElementById('entDrop');if(!d)return;d.ondragover=function(e){e.preventDefault()};d.ondrop=function(e){e.preventDefault();if(e.dataTransfer.files[0])entLer(e.dataTransfer.files[0])}},30)}
+function entEscolher(){var i=document.createElement('input');i.type='file';i.accept='.xlsx,.csv,.pdf,.xml,image/*';i.onchange=function(){if(i.files[0])entLer(i.files[0])};i.click()}
+function entLer(f){if(f.size>15e6){toast('Arquivo grande demais (máx. 15 MB).');return}var rd=new FileReader();rd.onload=function(){ENTF={nome:f.name,b64:String(rd.result).split(',')[1]};document.getElementById('entPrev').innerHTML='<div class="info">Lendo '+esc(f.name)+'…</div>';google.script.run.withSuccessHandler(entMostra).withFailureHandler(function(e){document.getElementById('entPrev').innerHTML='<div class="info" style="color:#A3271B">'+esc(e.message||e)+'</div>'}).entEntregarPrevia(ENTF.nome,ENTF.b64)};rd.readAsDataURL(f)}
+function entBotao(txt){document.getElementById('mfoot').innerHTML='<button class="btn" onclick="fecharModal()">Cancelar</button>'+(txt?'<button class="btn pri" onclick="entLancar()">'+txt+'</button>':'')}
+function entMostra(p){var el=document.getElementById('entPrev');if(!el)return;var h='';
+if(p.tipo==='extrato'){var cor={CONFERIDO:'#1E7A46','PROVÁVEL':'#8A6D00','A CLASSIFICAR':'#A3271B','A CONCILIAR':'#A3271B'},rot={CONFERIDO:'Conferido','PROVÁVEL':'Provável','A CLASSIFICAR':'A verificar','A CONCILIAR':'Busca NF'};
+h='<div class="info"'+(p.ok?'':' style="color:#A3271B"')+'><b>Extrato do BB — '+(p.ok?'saldo confere com o banco ✓':'saldo NÃO confere, nada será lançado')+'</b> · '+p.novos.length+' novo(s) · '+p.repetidos+' já estavam · saldo final '+brlE(+p.saldoFinal)+(p.erros.length?'<br>'+p.erros.map(esc).join('<br>'):'')+'</div>';
+if(p.novos.length)h+='<div style="max-height:44vh;overflow:auto"><table class="h0" style="width:100%"><thead><tr><th>Data</th><th>Lançamento</th><th style="text-align:right">Valor</th><th>Classificação</th><th>Situação</th></tr></thead><tbody>'+p.novos.map(function(n){return '<tr><td>'+esc(n.data.slice(0,5))+'</td><td>'+esc(n.det||n.tipo)+(n.pergunta?'<div style="color:#A3271B;font-size:.85em">⏰ a verificar: '+esc(n.pergunta)+'</div>':'')+'</td><td style="text-align:right;white-space:nowrap">'+brlE(+n.v)+'</td><td>'+esc(n.cat)+(n.top&&n.top!=='A identificar'?' › '+esc(n.top):'')+'</td><td style="white-space:nowrap;color:'+(cor[n.st]||'')+'">'+(rot[n.st]||esc(n.st))+'</td></tr>'}).join('')+'</tbody></table></div>';
+entBotao(p.ok&&p.novos.length?'Lançar '+p.novos.length+' lançamento(s)':'')}
+else if(p.tipo==='nota'){var n=p.nf;
+h='<div class="info"><b>Nota fiscal nº '+n.n+'</b> · emitida em '+esc(n.emis)+(p.jaExiste?' — <b style="color:#A3271B">já está no Gestão, nada a fazer</b>':'')+'</div><table class="h0" style="width:100%"><tbody>'+
+[['Tomador',esc(n.nome)+' · '+esc(n.doc.length===14?n.doc.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/,'$1.$2.$3/$4-$5'):n.doc)+(p.cliente?' <span style="color:#1E7A46">(cliente '+esc(p.cliente.split(' · ')[0])+')</span>':' <span style="color:#8A6D00">(cliente novo — cadastrado pela nota)</span>')],
+['Serviço',esc(n.desc)],['Obra',p.obra?esc(p.obra):'<span style="color:#8A6D00">nova: '+esc(p.obraNova)+'</span>'],
+['Parcelas',n.de?('Parcela '+n.k+' de '+n.de+(p.novasParcelas?' — cria as '+p.novasParcelas+' parcelas de '+brlE(n.bruto):'')):'—'],
+['Valores','bruto '+brlE(n.bruto)+' · retenções '+brlE(n.ret)+' · líquido <b>'+brlE(n.liq)+'</b>'],
+['Depois','procura o pagamento no extrato pelo CNPJ do tomador e dá baixa na nota e na parcela']].map(function(r){return '<tr><td style="white-space:nowrap;color:#5A6676">'+r[0]+'</td><td>'+r[1]+'</td></tr>'}).join('')+'</tbody></table>'+(p.erros&&p.erros.length?'<div class="info" style="color:#A3271B">⏰ a verificar: '+p.erros.map(esc).join(' · ')+'</div>':'');
+entBotao(p.jaExiste?'':'Lançar nota '+n.n)}
+else{h='<div class="info"><b>'+esc(p.nome)+'</b><br>'+esc(p.motivo)+'. Fica guardado em FG Gestão/Entrada/Guardados e vira lembrete <b>a verificar</b>.</div>';entBotao('Guardar')}
+el.innerHTML=h}
+function entLancar(){if(!ENTF)return;entBotao('');document.getElementById('mfoot').insertAdjacentHTML('beforeend','<span style="margin-left:8px">Lançando…</span>');google.script.run.withSuccessHandler(function(r){fecharModal();toast(r.msg);setTimeout(function(){try{location.reload()}catch(e){}},2500)}).withFailureHandler(function(e){toast(e.message||e)}).entEntregarLancar(ENTF.nome,ENTF.b64)}
 function novaSol(){toast('Ainda não disponível: abre Nova Solicitação (e-mail, WhatsApp, telefone, reunião).')}
 function novoEmail(){FG_rasc('Novo e-mail')}
 function procurar(){document.getElementById('busca').focus()}
@@ -521,7 +546,7 @@ window.addEventListener('mouseup',function(){if(!arr)return;arr=false;try{localS
 d.addEventListener('dblclick',function(){b.style.removeProperty('--larg');try{localStorage.removeItem('fgArvoreLarg')}catch(e){}});})();
 
 /* PRÉVIA 05/11 — Início: título FG Gestão; 4 caixas ao lado; páginas 4×3 em ordem alfabética; calendário + lembretes no lugar da árvore */
-TB=[['Voltar','voltar',''],['Início','inicio',''],['Sair','sair','']];
+TB=[['Voltar','voltar',''],['Início','inicio',''],['Entregar Documento','entregar','novo'],['Sair','sair','']];   // 11/12: Entregar logo na inicial
 var HOJE=HOJE_REAL||new Date(),CALM={a:HOJE.getFullYear(),m:HOJE.getMonth()};
 var LEMB=LEMB_REAL||[{d:'05/11',t:'Texto da parcela 08/12 (Real)'},{d:'10/11',t:'Resposta da Jéssica (Edna)'},{d:'15/11',t:'Prazo NF 146–148'}];
 var PAGM=PAGM_REAL||[['Digital Contabilidade','10/11'],['Telefone e Internet','10/11'],['Energia (Neoenergia)','15/11'],['ISS (GDF)','20/11'],['FGTS e INSS (Edna)','20/11'],['PIS e COFINS (DARF)','25/11']];
@@ -707,7 +732,7 @@ onAuthStateChanged(auth, async u => {
         if (s3.get('json') === base) { if (q3) { const ft = $('fgTempo'); ft.textContent = ft.textContent.replace(/dados de [^·]+/, 'dados de ' + q3.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' ').replace(/ · conferido agora/, ''); } return; }
         base = s3.get('json');
         const ae = document.activeElement, dig = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !ae.disabled;
-        if (!dig && !document.querySelector('.modal.on')) { location.reload(); return; }
+        if (!dig && !document.querySelector('.modal.on') && !window.__fgGravando) { location.reload(); return; }
         if (document.getElementById('fgNovo')) return; const f = document.createElement('div'); f.id = 'fgNovo';
         f.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:300;background:#F2C94C;color:#1E2733;font:600 17px Segoe UI,Arial,sans-serif;text-align:center;padding:12px;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25)';
         f.textContent = 'Há dados novos no sistema — clique aqui para atualizar a página (termine antes o que está digitando).'; f.onclick = () => location.reload(); document.body.appendChild(f);
