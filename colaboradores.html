@@ -267,7 +267,7 @@ table.h1 .opc{display:none}table.h2 .opc2{display:none}
 tr.soma td{font-weight:700;background:#F3F5F7}.fi-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 14px;margin:8px 0}.fi-f label{display:block;font-size:13px;color:#5A6B7F;margin-bottom:3px;white-space:nowrap}
 .fi-v{min-height:36px;padding:7px 10px;border:1px solid #D5DCE4;border-radius:6px;background:#fff;font-size:15px;white-space:nowrap;overflow:hidden;cursor:text}.fi-v:hover{background:#FFFBEA;outline:1px dashed #C9B26B}
 .fi-vz{color:#9AA5B2;font-style:italic}.fi-ro{background:#F3F5F7;cursor:default}.fi-ro:hover{background:#F3F5F7;outline:none}.fi-in{width:100%;border:0;outline:0;font:inherit;background:transparent}
-table.pt2 th,table.pt2 td{white-space:nowrap;padding:5px 4px}table.pt2 .tag{white-space:nowrap}table.pt2 td .tag{font-size:11.5px;padding:1px 5px}table.pt2 .mk{display:inline-block;margin-left:3px;padding:0 4px;border-radius:4px;background:#E3EEFB;color:#163F75;font-size:12px;cursor:help}table.pt2 .mk-a{background:#FFF1D6;color:#8A5A00}
+table.pt2 th,table.pt2 td{white-space:nowrap;padding:5px 4px}table.pt2 .tag{white-space:nowrap}table.pt2 td .tag{font-size:11.5px;padding:1px 5px}table.pt2 .mk{display:inline-block;margin-left:3px;padding:0 4px;border-radius:4px;background:#E3EEFB;color:#163F75;font-size:12px;cursor:help}table.pt2 .mk-a{background:#FFF1D6;color:#8A5A00}/* Ilacir 19/11 18:14: "continua não cabendo" — sem largura para as 2 metades, a 2ª vai para baixo */
 </style>
 </head>
 <body>
@@ -698,7 +698,7 @@ onAuthStateChanged(auth, async u => {
         if (s3.get('json') === base) { if (q3) { const ft = $('fgTempo'); ft.textContent = ft.textContent.replace(/dados de [^·]+/, 'dados de ' + q3.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' ').replace(/ · conferido agora/, ''); } return; }
         base = s3.get('json');
         const ae = document.activeElement, dig = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !ae.disabled;
-        if (!dig && !document.querySelector('.modal.on')) { location.reload(); return; }
+        if (!dig && !document.querySelector('.modal.on') && !window.__fgGravando) { location.reload(); return; }
         if (document.getElementById('fgNovo')) return; const f = document.createElement('div'); f.id = 'fgNovo';
         f.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:300;background:#F2C94C;color:#1E2733;font:600 17px Segoe UI,Arial,sans-serif;text-align:center;padding:12px;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25)';
         f.textContent = 'Há dados novos no sistema — clique aqui para atualizar a página (termine antes o que está digitando).'; f.onclick = () => location.reload(); document.body.appendChild(f);
