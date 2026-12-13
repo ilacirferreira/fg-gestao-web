@@ -1091,8 +1091,6 @@ Object.keys(alvo).forEach(function(k){var o=alvo[k],i=document.createElement('sp
 /* 05/11 21:15 — todo "Enviar E-mail" cria um Rascunho para Aprovar na Caixa de Entrada (nada sai sem o Ilacir aprovar) */
 function FG_rasc(origem){toast('Criando rascunho…');google.script.run.withSuccessHandler(function(){toast('Rascunho criado na Caixa de Entrada ✓');setTimeout(function(){FG_ir('caixa')},700)}).withFailureHandler(function(e){toast('Não criou: '+(e&&e.message||e))}).rsNovo(origem+' · '+(document.querySelector('#head .headtitle')||{textContent:''}).textContent.replace(/\s+/g,' ').trim(),'','',origem,'')}
 
-/* Ilacir 11/11 17:55: ao entrar em Despesas, abrir direto no Resumo (grade do ano), não na Visão Geral (aqui no fim, depois de tudo definido) */
-if(S.sel&&S.sel.t==='painel'&&!window.__fgIniGrade){window.__fgIniGrade=1;sel({t:'grade',a:ANO_U()})}
 </script>
 
 <div id="fgEntrar" style="position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#E9EDF2;z-index:200;font-family:Segoe UI,Arial,sans-serif">
@@ -1144,6 +1142,8 @@ onAuthStateChanged(auth, async u => {
     const s = await getDoc(doc(db, 'paginas', 'despesas'));
     if (!s.exists()) throw new Error('a cópia desta página ainda não foi gravada.');
     window.__FGD = JSON.parse(s.get('json'));
+    /* Ilacir 12/11 10:17: Tickets abre na hora com a lista da própria pessoa (tickets/<email>, só ela lê); o servidor confere depois */
+    if (s.ref && s.ref.id === 'tickets') { try { const st = await getDoc(doc(db, 'tickets', String(u.email || '').toLowerCase())); if (st.exists()) { const dd = JSON.parse(st.get('json')); dd.daCopia = 1; window.__FGD = dd; } } catch (e) {} }
     const quando = s.get('atualizado') ? s.get('atualizado').toDate() : null;
     if (!rodou) { rodou = true; const sc = document.createElement('script'); sc.textContent = $('fgMain').textContent; document.body.appendChild(sc);
       const irVelho = window.FG_ir; window.FG_ir = function (pg, extra, semPilha) { if (WEB.indexOf(pg) >= 0) { location.href = pg + '.html' + (extra ? '?' + String(extra).replace(/^&/, '') : ''); return; } return irVelho(pg, extra, semPilha); };
@@ -1172,7 +1172,7 @@ onAuthStateChanged(auth, async u => {
         if (s3.get('json') === base) { if (q3) { const ft = $('fgTempo'); ft.textContent = ft.textContent.replace(/dados de [^·]+/, 'dados de ' + q3.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' ').replace(/ · conferido agora/, ''); } return; }
         base = s3.get('json');
         const ae = document.activeElement, dig = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !ae.disabled;
-        if (!dig && !document.querySelector('.modal.on')) { location.reload(); return; }
+        if (!dig && !document.querySelector('.modal.on') && !window.__fgGravando) { location.reload(); return; }
         if (document.getElementById('fgNovo')) return; const f = document.createElement('div'); f.id = 'fgNovo';
         f.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:300;background:#F2C94C;color:#1E2733;font:600 17px Segoe UI,Arial,sans-serif;text-align:center;padding:12px;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25)';
         f.textContent = 'Há dados novos no sistema — clique aqui para atualizar a página (termine antes o que está digitando).'; f.onclick = () => location.reload(); document.body.appendChild(f);
