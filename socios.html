@@ -760,7 +760,7 @@ onAuthStateChanged(auth, async u => {
         if (s3.get('json') === base) { if (q3) { const ft = $('fgTempo'); ft.textContent = ft.textContent.replace(/dados de [^·]+/, 'dados de ' + q3.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' ').replace(/ · conferido agora/, ''); } return; }
         base = s3.get('json');
         const ae = document.activeElement, dig = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !ae.disabled;
-        if (!dig && !document.querySelector('.modal.on')) { location.reload(); return; }
+        if (!dig && !document.querySelector('.modal.on') && !window.__fgGravando) { location.reload(); return; }
         if (document.getElementById('fgNovo')) return; const f = document.createElement('div'); f.id = 'fgNovo';
         f.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:300;background:#F2C94C;color:#1E2733;font:600 17px Segoe UI,Arial,sans-serif;text-align:center;padding:12px;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25)';
         f.textContent = 'Há dados novos no sistema — clique aqui para atualizar a página (termine antes o que está digitando).'; f.onclick = () => location.reload(); document.body.appendChild(f);
