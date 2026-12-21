@@ -289,6 +289,7 @@ table.cf td:first-child{color:#5A6676;white-space:nowrap;width:1%}
 .tot small{display:block;color:#5A6676;font-size:13px}.tot b{font-size:20px}
 .cr{color:#1E6B3E}.db{color:#9B1C1C}
 .lst{display:flex;flex-direction:column;gap:6px}
+.rola{flex:1;min-height:0;overflow:auto;padding-right:4px}.cmp{gap:3px}.cmp .it{padding:3px 12px;font-size:15px}.cmp h3{margin:10px 4px 4px}
 .it{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) minmax(0,2fr) auto auto;gap:12px;align-items:center;border:1px solid #D5DBE2;border-radius:8px;padding:8px 14px;font-size:16px;cursor:pointer}
 .it:hover{background:#F3F7FC;border-color:#1F3B5C}
 .it>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -463,10 +464,10 @@ function escolheu(nn){var n=acha(nn),t=S.escolher;S.escolher='';
 function cliDe(id){return (D.clientes||[]).filter(function(c){return c.id===id})[0]}
 var PAINEIS={};
 PAINEIS.emitir=function(){var pe=D.emitir||[];
-  return '<div class="painel"><div class="ph"><h2>Emitir NF — escolha a parcela</h2><span class="sp"></span><button class="pb az" onclick="avulsa()">Nota Avulsa (sem parcela)</button><button class="pb cz" onclick="abrir(\'lista\')">Voltar</button></div>'+
-  (pe.length?'<div class="lst">'+pe.slice(0,9).map(function(e,i){return '<div class="it" onclick="daParcela('+i+')"><span class="pj">'+esc(e.obn)+'</span><span>'+esc(e.desc)+'</span><span>'+esc(nome(e.cln))+'</span><span>'+esc(e.venc||'')+'</span><b>'+brl(e.bruto)+'</b></div>'}).join('')+'</div>'+(pe.length>9?'<div class="msg">E mais '+(pe.length-9)+' parcela(s): procure pelo nome na busca de cima.</div>':''):'<div class="msg">Nenhuma parcela para emitir. Use "Nota Avulsa".</div>')+
+  return '<div class="painel"><div class="ph"><h2>Emitir NF — escolha a parcela</h2><span class="sp"></span><button class="pb az" onclick="avulsa()">Nota Avulsa (sem parcela)</button><button class="pb cz" onclick="abrir(\'lista\')">Voltar</button></div><div class="rola">'+
+  (pe.length?'<div class="lst cmp">'+pe.map(function(e,i){return '<div class="it" onclick="daParcela('+i+')"><span class="pj">'+esc(e.obn)+'</span><span>'+esc(e.desc)+'</span><span>'+esc(nome(e.cln))+'</span><span>'+esc(e.venc||'')+'</span><b>'+brl(e.bruto)+'</b></div>'}).join('')+'</div>':'<div class="msg">Nenhuma parcela para emitir. Use "Nota Avulsa".</div>')+
   /* Ilacir 21/12: as próximas previstas de cada obra, em amarelo (pode adiantar a nota clicando) */
-  ((D.previstas||[]).length?'<h3 style="margin:14px 4px 6px;font-size:15px;color:#7A4A0B">Previstas — próximos meses</h3><div class="lst">'+D.previstas.map(function(e,i){return '<div class="it" style="background:#FFF8DC" onclick="daPrevista('+i+')"><span class="pj">'+esc(e.obn)+'</span><span>'+esc(e.desc)+'</span><span>'+esc(nome(e.cln))+'</span><span><b style="background:#FFE680;padding:1px 6px;border-radius:4px">'+esc(e.venc||'')+'</b></span><b>'+brl(e.bruto)+'</b></div>'}).join('')+'</div>':'')+'</div>'};
+  ((D.previstas||[]).length?'<div class="lst cmp" style="margin-top:3px">'+D.previstas.map(function(e,i){return '<div class="it" style="background:#FFF8DC" onclick="daPrevista('+i+')"><span class="pj">'+esc(e.obn)+'</span><span>'+esc(e.desc)+'</span><span>'+esc(nome(e.cln))+'</span><span><b style="background:#FFE680;padding:1px 6px;border-radius:4px">'+esc(e.venc||'')+'</b></span><b>'+brl(e.bruto)+'</b></div>'}).join('')+'</div>':'')+'</div></div>'};
 function daPrevista(i){var e=D.previstas[i];if(!e)return;toast('Preparando a parcela…');
   google.script.run.withSuccessHandler(function(x){if(!x){toast('Não achei essa parcela em aberto.');return}D.emitir=(D.emitir||[]).concat([x]);daParcela(D.emitir.length-1)}).withFailureHandler(function(er){toast(er.message||er)}).nfPeGarantir(e.ob,e.desc)}
 function daParcela(i){var e=D.emitir[i];S.f={parc:e.id,parcDesc:e.desc,cl:e.cl,ob:e.ob,obn:e.obn,nome:nome(e.cln),doc:e.doc,cep:e.cep,lg:e.lg,nu:e.nu,co:e.co,ba:e.ba,ci:e.ci,uf:e.uf,ibge:'',valor:num(e.bruto),
