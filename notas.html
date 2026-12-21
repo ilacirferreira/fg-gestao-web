@@ -436,6 +436,16 @@ function tudo(){desenhaAcoes();desenhaAnos();var a=document.getElementById('area
   if(S.modo==='lista'){a.innerHTML=desenhaLista();cabe()}else a.innerHTML=PAINEIS[S.modo]();cabeForm()}
 function cabeForm(){var a=document.getElementById('area');[].forEach.call(a.querySelectorAll('.prev'),function(p){var f=15;p.style.fontSize='';while(a.scrollHeight>a.clientHeight+1&&f>11){f-=0.5;p.style.fontSize=f+'px'}})}
 window.addEventListener('resize',function(){tudo()});
+/* Ilacir 21/12: vindo do projeto (Emitir NF desta parcela) abre a emissão direto na parcela */
+(function(){var q={};try{(window.location.search||'').replace(/^\?/,'').split('&').forEach(function(kv){var i=kv.indexOf('=');if(i>0)q[kv.slice(0,i)]=decodeURIComponent(kv.slice(i+1).replace(/\+/g,' '))})}catch(e){}
+  try{if(!q.emitirOb&&window.top!==window)(window.top.location.search||'').replace(/^\?/,'').split('&').forEach(function(kv){var i=kv.indexOf('=');if(i>0)q[kv.slice(0,i)]=decodeURIComponent(kv.slice(i+1).replace(/\+/g,' '))})}catch(e){}
+  if(!q.emitirOb)return;
+  var norm=function(x){return String(x||'').toLowerCase().replace(/\(.*?\)/g,'').replace(/\s+/g,' ').trim()};
+  var acha=function(){var l=D.emitir||[];for(var i=0;i<l.length;i++)if(l[i].ob===q.emitirOb&&norm(l[i].desc)===norm(q.emitirParc))return i;return -1};
+  setTimeout(function(){var i=acha();if(i>=0){daParcela(i);return}
+    toast('Preparando a parcela para emitir…');
+    google.script.run.withSuccessHandler(function(e){if(!e){toast('Não achei essa parcela em aberto.');return}D.emitir=(D.emitir||[]).concat([e]);daParcela(D.emitir.length-1)})
+      .withFailureHandler(function(er){toast('Não consegui abrir a parcela: '+(er.message||er))}).nfPeGarantir(q.emitirOb,q.emitirParc)},300)})();
 /* PDF */
 function ver(nn){var n=acha(nn);if(!n.pdf&&n.link){window.open(n.link,'_blank');return}window.open('https://drive.google.com/file/d/'+n.pdf+'/view?authuser='+encodeURIComponent(D.eu),'_blank')}
 function baixar(nn){var n=acha(nn);if(!n.pdf&&n.link){window.open(n.link,'_blank');return}window.open('https://drive.google.com/uc?export=download&id='+n.pdf+'&authuser='+encodeURIComponent(D.eu),'_blank')}
