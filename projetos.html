@@ -464,8 +464,17 @@ function seleciona(a){
   S.edit=false;
   S.sel={t:a.t,id:a.id,cl:a.cl};S.aba=a.aba||S.aba;S.pgPar=0;
   if(a.t==='obra'){var pk=pastaDe(OB[a.id]);S.open['F:'+pk]=1;S.open['C:'+pk+':'+a.cl]=1;S.open['G:'+pk+':'+grupoDe(CL[a.cl])]=1}
-  desenha();
+  desenha();avisaPainel();
 }
+/* Ilacir 21/12 ("tem que coordenar com o Painel… Milano em cima, Natúria embaixo"): a obra aberta aqui é avisada ao Painel,
+   e a obra escolhida no Painel abre aqui. Mensagem entre janelas: {fonte:'fg-gestao'|'fg-painel', tipo:'obra', ob, nome, cliente, cnpj}. */
+function avisaPainel(){try{if(window.parent===window||S.sel.t!=='obra')return;var o=OB[S.sel.id],c=CL[S.sel.cl]||{};
+  window.parent.postMessage({fonte:'fg-gestao',tipo:'obra',ob:o.id,nome:o.nome,cliente:c.nome||'',cnpj:c.doc||c.documento||''},'*')}catch(e){}}
+window.addEventListener('message',function(ev){var m=ev.data||{};if(m.fonte!=='fg-painel'||m.tipo!=='obra')return;
+  var id=m.ob&&OB[m.ob]?m.ob:'';
+  if(!id&&m.nome){var n=function(x){return String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\b(ltda|me|spe|s\/?a|\d{4})\b/g,'').replace(/[^a-z0-9]+/g,' ').trim()},alvo=n(m.nome);
+    Object.keys(OB).forEach(function(k){if(!id&&(n(OB[k].nome)===alvo||n(OB[k].nome).indexOf(alvo)>=0||alvo.indexOf(n(OB[k].nome))>=0))id=k})}
+  if(id&&!(S.sel.t==='obra'&&S.sel.id===id))seleciona({t:'obra',id:id,cl:OB[id].cls[0],aba:'obra'})});
 
 /* ---------- painel direito ---------- */
 function abasDe(){
@@ -598,10 +607,21 @@ function paneNotas(c,o){
   (o?[o]:obrasDe(c.id)).forEach(function(ob){parcDe(ob,c.id).forEach(function(p){if(/^\d+$/.test(p.nf)&&!lista.some(function(x){return x.p.nf===p.nf}))lista.push({o:ob,p:p})})});
   lista.sort(function(a,b){return (+b.p.nf)-(+a.p.nf)});
   var h='<div class="secthead"><b>Notas fiscais '+(o?'do projeto '+o.id:'do cliente')+'</b><span class="sp"></span><button class="btn pri" onclick="emitirNF()">Emitir NF</button></div>';
-  if(!lista.length)return h+'<div class="info">Nenhuma NF emitida para '+(o?'este projeto':'este cliente')+'.</div>';
+  /* Ilacir 21/12: "porque não listar aqui também as parcelas a emitir?" — parcelas a vencer sem nota, com o botão de emitir na linha */
+  var aEmitir=[],mesAt=new Date().toISOString().slice(0,7);
+  (o?[o]:obrasDe(c.id)).forEach(function(ob){parcDe(ob,c.id).forEach(function(p){if(p.sit==='a vencer'&&!p.nf)aEmitir.push({o:ob,p:p})})});
+  var mm={jan:'01',fev:'02',mar:'03',abr:'04',mai:'05',jun:'06',jul:'07',ago:'08',set:'09',out:'10',nov:'11',dez:'12'},MN=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  var chave=function(v){v=String(v||'');var m=/^(\d{4})-(\d{2})/.exec(v);if(m)return m[1]+'-'+m[2];m=/(\d{2})\/(\d{2})\/(\d{4})/.exec(v);if(m)return m[3]+'-'+m[2];m=/^([a-zç]{3})\/(\d{4})/i.exec(v);if(m&&mm[m[1].toLowerCase()])return m[2]+'-'+mm[m[1].toLowerCase()];return '9999'};
+  var mesTxt=function(v){var k=chave(v);return k==='9999'?(v||'sem data'):MN[+k.slice(5)-1]+'/'+k.slice(0,4)};
+  aEmitir.sort(function(a,b){return chave(a.p.venc)<chave(b.p.venc)?-1:chave(a.p.venc)>chave(b.p.venc)?1:0});
+  window.EMI_=aEmitir;
+  /* as próximas a emitir entram na mesma tabela, em cima: sem número, com o mês provável em amarelo */
+  var rowsEmi=aEmitir.slice(0,3).map(function(x,i){var p=x.p;
+    return '<tr style="background:#FFF8DC">'+'<td class="mono">—</td>'+(o?'':'<td class="mono">'+x.o.id+'</td>')+'<td><b style="background:#FFE680;padding:1px 6px;border-radius:4px">'+esc(mesTxt(p.venc))+'</b></td><td class="w">'+esc(CL[p.cl||(x.o.cls||[c.id])[0]]?CL[p.cl||(x.o.cls||[c.id])[0]].nome:'')+'</td><td class="w mh">'+esc(p.desc)+'</td><td class="r">'+brl(p.bruto)+'</td><td class="r mh">—</td><td><button class="btn pri" style="padding:2px 10px" onclick="emitirP('+i+')">Emitir NF</button></td></tr>'});
+  if(!lista.length&&!rowsEmi.length)return h+'<div class="info">Nenhuma NF emitida para '+(o?'este projeto':'este cliente')+'.</div>';
   var rows=lista.map(function(x){var p=x.p,st=SITTAG[p.sit]||['t-gray',p.sit];
     return '<tr><td class="mono">'+esc(p.nf)+'</td>'+(o?'':'<td class="mono">'+x.o.id+'</td>')+'<td>'+esc(p.emis)+'</td><td class="w">'+esc(CL[p.cl||c.id].nome)+'</td><td class="w mh">'+esc(p.desc)+'</td><td class="r">'+brl(p.bruto)+'</td><td class="r mh">'+(p.liqNota?brl(p.liqNota):'—')+'</td><td><span class="tag '+st[0]+'">'+(p.sit==='paga'?'Recebida':p.sit==='faturada'?'Sem baixa':st[1])+'</span></td></tr>'});
-  h+='<div class="tablewrap" id="tw"><table><thead><tr><th>NF</th>'+(o?'':'<th>Projeto</th>')+'<th>Emissão</th><th>Tomador</th><th class="mh">Descrição</th><th class="r">Bruto</th><th class="r mh">Líquido na nota</th><th>Situação</th></tr></thead><tbody>'+paginaTab(rows)+'</tbody></table></div>'+pgTab(rows.length);
+  h+='<div class="tablewrap" id="tw"><table><thead><tr><th>NF</th>'+(o?'':'<th>Projeto</th>')+'<th>Emissão</th><th>Tomador</th><th class="mh">Descrição</th><th class="r">Bruto</th><th class="r mh">Líquido na nota</th><th>Situação</th></tr></thead><tbody>'+rowsEmi.join('')+paginaTab(rows)+'</tbody></table></div>'+pgTab(rows.length);
   return h;
 }
 function paneDocs(c,o){
@@ -618,10 +638,13 @@ function emitirNF(){
   var o=S.sel.t==='obra'?OB[S.sel.id]:null;
   var ab=o?o.parc.filter(function(p){return p.sit==='a vencer'&&!p.nf}):[];
   document.getElementById('mt').textContent='Emitir NF';
-  document.getElementById('mbody').innerHTML=o?'<div class="info">'+esc(CL[S.sel.cl].nome)+' › '+esc(o.nome)+'</div><div class="mgrid"><div class="fld s2"><label>Parcela</label><select>'+(ab.length?ab.map(function(p){return '<option>'+esc(p.desc)+' · '+brl(p.bruto)+' · '+esc(p.venc)+'</option>'}).join(''):'<option>Nenhuma parcela a faturar</option>')+'</select></div><div class="fld"><label>Tomador</label><select>'+o.cls.map(function(x){return '<option>'+esc(CL[x].nome)+'</option>'}).join('')+'</select></div><div class="fld"><label>Retenções</label><select><option>'+(CL[o.cls[0]].tipo==='PF'?'Sem retenção (PF)':'6,15% (IR + PIS/COFINS/CSLL)')+'</option></select></div></div><div class="info">A NF sai pelo Emissor Nacional com o texto padrão da parcela; o PDF vai para a pasta da obra e o envio por e-mail só sai depois do seu "pode enviar".</div>':'<div class="info">Selecione uma obra na árvore.</div>';
-  document.getElementById('mfoot').innerHTML='<button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="fecharModal();FG_ir(\'notas\')">Ir para Notas Fiscais</button>';
+  document.getElementById('mbody').innerHTML=o?'<div class="info">'+esc(CL[S.sel.cl].nome)+' › '+esc(o.nome)+'</div><div class="mgrid"><div class="fld s2"><label>Parcela</label><select>'+(ab.length?ab.map(function(p){return '<option value="'+esc(p.desc)+'">'+esc(p.desc)+' · '+brl(p.bruto)+' · '+esc(p.venc)+'</option>'}).join(''):'<option>Nenhuma parcela a faturar</option>')+'</select></div><div class="fld"><label>Tomador</label><select>'+o.cls.map(function(x){return '<option>'+esc(CL[x].nome)+'</option>'}).join('')+'</select></div><div class="fld"><label>Retenções</label><select><option>'+(CL[o.cls[0]].tipo==='PF'?'Sem retenção (PF)':'6,15% (IR + PIS/COFINS/CSLL)')+'</option></select></div></div><div class="info">A NF sai pelo Emissor Nacional com o texto padrão da parcela; o PDF vai para a pasta da obra e o envio por e-mail só sai depois do seu "pode enviar".</div>':'<div class="info">Selecione uma obra na árvore.</div>';
+  /* Ilacir 21/12: "a opção de emitir a NF deveria vir associada ao contrato/cliente" — abre a emissão já com a parcela escolhida */
+  document.getElementById('mfoot').innerHTML='<button class="btn" onclick="fecharModal()">Cancelar</button>'+(o&&ab.length?'<button class="btn pri" onclick="emitirParcela()">Emitir NF desta parcela</button>':'<button class="btn pri" onclick="fecharModal();FG_ir(\'notas\')">Ir para Notas Fiscais</button>');
   abrirModal();
 }
+function emitirP(i){var x=(window.EMI_||[])[i];if(!x)return;FG_ir('notas','&emitirOb='+encodeURIComponent(x.o.id)+'&emitirParc='+encodeURIComponent(x.p.desc))}
+function emitirParcela(){var o=OB[S.sel.id],el=document.getElementById('emParc');if(!o||!el)return;fecharModal();FG_ir('notas','&emitirOb='+encodeURIComponent(o.id)+'&emitirParc='+encodeURIComponent(el.value))}
 function paneContatos(c,o){
   var ls=(D.contatos||[]).filter(function(x){return x.cl===c.id||(o&&x.ob===o.id)});
   var h='<div class="secthead"><b>Contatos do financeiro '+(o?'do projeto e ':'')+'do cliente</b><span class="sp"></span><button class="btn pri" onclick="novoContato()">Novo Contato do Financeiro</button></div>';
