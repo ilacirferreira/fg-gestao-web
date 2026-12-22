@@ -495,8 +495,7 @@ A4.tela=function(w,k){var d=w.document,fs=[].slice.call(d.querySelectorAll('.fl'
   fs.forEach(function(f,i){f.classList.toggle('on',i===k);f.style.transform='scale('+sc+')';f.style.left=Math.round((Ww-A4.PW*sc)/2)+'px';f.style.top='6px'});
   if(nav){nav.children[1].textContent='Folha '+(k+1)+' de '+n;nav.children[0].disabled=k===0;nav.children[2].disabled=k===n-1}};
 /* PDF: as mesmas folhas, sem a tela */
-A4.htmlPdf=function(d){var fs=[].map.call(d.querySelectorAll('.fl'),function(f){var c=f.cloneNode(true);c.classList.remove('on');c.removeAttribute('style');return c.outerHTML}).join('');return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>'+A4.CSS+'</style></head><body class="pdf">'+fs+'<script>/*TITULO_CORTADO_OK*/document.addEventListener('mouseover',function(e){var t=e.target;for(var i=0;i<3&&t&&t.nodeType===1&&t!==document.body;i++,t=t.parentElement){if(t.scrollWidth>t.clientWidth+1&&getComputedStyle(t).textOverflow==='ellipsis'){if(!t.getAttribute('title'))t.setAttribute('title',(t.innerText||t.textContent||'').trim());return}}},true);</script>
-</body></html>'};
+A4.htmlPdf=function(d){var fs=[].map.call(d.querySelectorAll('.fl'),function(f){var c=f.cloneNode(true);c.classList.remove('on');c.removeAttribute('style');return c.outerHTML}).join('');return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>'+A4.CSS+'</style></head><body class="pdf">'+fs+'</body></html>'};
 /* ===== Tela do relatório (dentro da página, sem abrir outra aba) =====
  Barra numa linha só: De · Até · Incluir (n de N) ▾ · Imprimir · Baixar PDF · 🔒 Uso Interno · ← Voltar · Fechar */
 var RV=null;
@@ -769,6 +768,7 @@ var tent=0;(function pergunta(){var a=window.__fgAuth,rap=!!document.getElementB
  try{google.script.run.withSuccessHandler(function(s){if(s&&s.tem)liga(s.min)}).withFailureHandler(function(){}).telaBloqueioSituacao()}catch(e){if(tent++<600)setTimeout(pergunta,1000)}})();
 })();
 </script>
+<script>/*TITULO_CORTADO_OK*/document.addEventListener('mouseover',function(e){var t=e.target;for(var i=0;i<3&&t&&t.nodeType===1&&t!==document.body;i++,t=t.parentElement){if(t.scrollWidth>t.clientWidth+1&&getComputedStyle(t).textOverflow==='ellipsis'){if(!t.getAttribute('title'))t.setAttribute('title',(t.innerText||t.textContent||'').trim());return}}},true);</script>
 <script id="fg-formatos">
 /* Ilacir 13/11/2026 08:37: "corrija as formatações de CPF, CEP, reais... têm que ser corrigidas automaticamente pelo painel,
    independentemente de como o usuário digita". Vale para TODAS as páginas: o campo é reconhecido pelo rótulo
