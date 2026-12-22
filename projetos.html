@@ -1160,7 +1160,7 @@ onAuthStateChanged(auth, async u => {
           if (s2.get('json') !== jsonAtual) {
             /* Ilacir 10/11 15:26: aviso discreto demais — se não estiver digitando, atualiza sozinho; se estiver, faixa amarela grande no alto */
             const ae = document.activeElement, digitando = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !ae.disabled;
-            if (!digitando && !document.querySelector('.modal.on')) { location.reload(); return; }
+            if (!digitando && !document.querySelector('.modal.on') && !document.getElementById('prOcupa') && !window.__fgGravando) { location.reload(); return; }
             const f = document.createElement('div');
             f.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:300;background:#F2C94C;color:#1E2733;font:600 17px Segoe UI,Arial,sans-serif;text-align:center;padding:12px;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25)';
             f.textContent = 'Há dados novos no sistema — clique aqui para atualizar a página (termine antes o que está digitando).';
