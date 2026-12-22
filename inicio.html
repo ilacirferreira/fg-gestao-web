@@ -215,7 +215,7 @@ body .pgline .mini{width:24px;height:22px;min-width:24px;min-height:22px;border-
 .toolbar .pgtb .pgline,.toolbar .pgtb .pgbar{display:flex!important;align-items:center;gap:6px;padding:0!important;margin:0!important;border:0!important;background:none!important;font-size:12.5px}
 #pane .pgmov,#pane .pgline,#pane .pgbar{display:none!important}
 /* 05/11 12:30 — aba e botão da tela atual com cor (Ilacir) */
-.tab.on{background:#DCEAFB!important;color:#163F75!important;border-color:#1F5FAD!important;border-top:3px solid #1F5FAD!important}
+.tab.on{background:#1F5FAD!important;color:#fff!important;border-color:#1F5FAD!important;font-weight:600}
 .toolbar .tb.atual{background:#DCEAFB!important;color:#163F75!important;border:2px solid #1F5FAD!important;font-weight:700!important}
 /* 05/11 12:37 — formulário sem cara de pop-up: título claro, sem ×, fecha ao trocar de tela (Ilacir) */
 .dlg>.modal .mtitle,.modal .mtitle{background:#E6EEF8!important;color:#163F75!important;border-bottom:2px solid #1F5FAD;border-radius:6px 6px 0 0}
@@ -792,6 +792,7 @@ var tent=0;(function pergunta(){var a=window.__fgAuth,rap=!!document.getElementB
  try{google.script.run.withSuccessHandler(function(s){if(s&&s.tem)liga(s.min)}).withFailureHandler(function(){}).telaBloqueioSituacao()}catch(e){if(tent++<600)setTimeout(pergunta,1000)}})();
 })();
 </script>
+<script>/*TITULO_CORTADO_OK*/document.addEventListener('mouseover',function(e){var t=e.target;for(var i=0;i<3&&t&&t.nodeType===1&&t!==document.body;i++,t=t.parentElement){if(t.scrollWidth>t.clientWidth+1&&getComputedStyle(t).textOverflow==='ellipsis'){if(!t.getAttribute('title'))t.setAttribute('title',(t.innerText||t.textContent||'').trim());return}}},true);</script>
 <script id="fg-formatos">
 /* Ilacir 13/11/2026 08:37: "corrija as formatações de CPF, CEP, reais... têm que ser corrigidas automaticamente pelo painel,
    independentemente de como o usuário digita". Vale para TODAS as páginas: o campo é reconhecido pelo rótulo
