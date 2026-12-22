@@ -588,8 +588,7 @@ function issLimpo(html){var d=new DOMParser().parseFromString(html,'text/html');
   [].forEach.call(d.querySelectorAll('a'),function(a){if(/btn|imprimir|e-?mail|fechar|enviar/i.test(a.id+' '+a.textContent))a.remove()});
   var c=d.querySelector('.danfse-container');
   if(!c){var st=[].map.call(d.querySelectorAll('style'),function(s){return s.textContent}).join('\n');
-    return '<html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;margin:0}'+st+'</style></head><body>'+d.body.innerHTML+'<script>/*TITULO_CORTADO_OK*/document.addEventListener('mouseover',function(e){var t=e.target;for(var i=0;i<3&&t&&t.nodeType===1&&t!==document.body;i++,t=t.parentElement){if(t.scrollWidth>t.clientWidth+1&&getComputedStyle(t).textOverflow==='ellipsis'){if(!t.getAttribute('title'))t.setAttribute('title',(t.innerText||t.textContent||'').trim());return}}},true);</script>
-</body></html>'}
+    return '<html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;margin:0}'+st+'</style></head><body>'+d.body.innerHTML+'</body></html>'}
   var col='<colgroup>'+new Array(13).join('<col style="width:8.33%">')+'</colgroup>',H='',hd=c.querySelector('header');
   if(hd){var lg=hd.querySelector('img'),inf=[].map.call(hd.querySelectorAll('.info-right-box p'),function(p){return esc(issTxt(p))}).join('<br>');
     H+='<tr><td colspan="3" class="so">'+(lg?'<img src="'+lg.getAttribute('src')+'" style="height:42px">':'')+'</td><td colspan="6" class="so" style="text-align:center"><div style="font-size:15px;font-weight:bold">'+esc(issTxt(hd.querySelector('h1')))+'</div><div>'+esc(issTxt(hd.querySelector('h2')))+'</div></td><td colspan="3" class="so" style="font-size:9px">'+inf+'</td></tr>'}
@@ -790,6 +789,7 @@ var tent=0;(function pergunta(){var a=window.__fgAuth,rap=!!document.getElementB
  try{google.script.run.withSuccessHandler(function(s){if(s&&s.tem)liga(s.min)}).withFailureHandler(function(){}).telaBloqueioSituacao()}catch(e){if(tent++<600)setTimeout(pergunta,1000)}})();
 })();
 </script>
+<script>/*TITULO_CORTADO_OK*/document.addEventListener('mouseover',function(e){var t=e.target;for(var i=0;i<3&&t&&t.nodeType===1&&t!==document.body;i++,t=t.parentElement){if(t.scrollWidth>t.clientWidth+1&&getComputedStyle(t).textOverflow==='ellipsis'){if(!t.getAttribute('title'))t.setAttribute('title',(t.innerText||t.textContent||'').trim());return}}},true);</script>
 <script id="fg-formatos">
 /* Ilacir 13/11/2026 08:37: "corrija as formatações de CPF, CEP, reais... têm que ser corrigidas automaticamente pelo painel,
    independentemente de como o usuário digita". Vale para TODAS as páginas: o campo é reconhecido pelo rótulo
