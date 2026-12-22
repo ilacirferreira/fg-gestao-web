@@ -2,6 +2,21 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<!--fg-versao--><script>(function(){try{
+var R='ilacirferreira/fg-gestao-web',pg=(location.pathname.split('/').pop()||'index.html'),
+ss=function(k,v){try{if(v===undefined)return sessionStorage.getItem(k);sessionStorage.setItem(k,v)}catch(e){}},
+ult=0,pub=Date.parse(document.lastModified)||Date.now();
+function ver(){if(Date.now()-ult<120000)return;ult=Date.now();
+fetch('https://api.github.com/repos/'+R+'/commits?path='+encodeURIComponent(pg)+'&per_page=1',{cache:'no-store'})
+.then(function(r){return r.ok?r.json():null}).then(function(a){if(!a||!a[0])return;
+var sha=a[0].sha.slice(0,7),dt=Date.parse(a[0].commit.committer.date),ida=Date.now()-dt;
+if(dt<=pub+5000||new URLSearchParams(location.search).get('v')===sha)return;
+if(ida<120000){setTimeout(function(){ult=0;ver()},120000-ida+5000);return}
+if(ss('fgv_'+pg)===sha)return;ss('fgv_'+pg,sha);
+var u=new URL(location.href);u.searchParams.set('v',sha);location.replace(u.toString());
+}).catch(function(){})}
+ver();document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')ver()});
+}catch(e){}})();</script><!--/fg-versao-->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FG Gestão – Clientes e Projetos</title>
 <style>
@@ -106,6 +121,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;border-bottom:1px solid var(--line)}
 .tab{padding:6px 8px;border:1px solid var(--line);border-bottom:none;border-radius:4px 4px 0 0;background:#E9ECF0;color:#3A4554;cursor:pointer;min-height:32px;white-space:nowrap}
 .tab.on{background:#fff;color:var(--txt);font-weight:600;position:relative;top:1px}
+/* 22/12 (Ilacir: "como é no Painel… destaque em azul a aba em uso") */
+.tab.on{background:#1F5FAD!important;color:#fff!important;border-color:#1F5FAD!important}
 .pane{background:#fff;border:1px solid var(--line);border-top:none;padding:12px 14px;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;overflow:hidden}
 .ficha{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 18px}
 .fld{display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -458,7 +475,10 @@ function descartar(seguir){
   document.getElementById('dSim').onclick=function(){fecharModal();S.edit=false;seguir()};
   abrirModal();
 }
+/* 22/12 (Ilacir: "mudei o cliente e…?"): com um formulário aberto, não troca de cliente/projeto por baixo dele */
+function formAberto(){if(!document.getElementById('modal').classList.contains('on'))return false;toast('Salve ou cancele o formulário aberto antes de trocar de cliente ou projeto');return true}
 function seleciona(a){
+  if(formAberto())return;
   if(S.edit){descartar(function(){seleciona(a)});return}
   if(a.t==='arq'){S.aba='arquivo';S.oh='';S.pgArq=0;desenha();return}
   S.edit=false;
@@ -470,7 +490,7 @@ function seleciona(a){
    e a obra escolhida no Painel abre aqui. Mensagem entre janelas: {fonte:'fg-gestao'|'fg-painel', tipo:'obra', ob, nome, cliente, cnpj}. */
 function avisaPainel(){try{if(window.parent===window||S.sel.t!=='obra')return;var o=OB[S.sel.id],c=CL[S.sel.cl]||{};
   window.parent.postMessage({fonte:'fg-gestao',tipo:'obra',ob:o.id,nome:o.nome,cliente:c.nome||'',cnpj:c.doc||c.documento||''},'*')}catch(e){}}
-window.addEventListener('message',function(ev){var m=ev.data||{};if(m.fonte!=='fg-painel'||m.tipo!=='obra')return;
+window.addEventListener('message',function(ev){var m=ev.data||{};if(m.fonte!=='fg-painel'||m.tipo!=='obra')return;if(formAberto())return;
   var id=m.ob&&OB[m.ob]?m.ob:'';
   if(!id&&m.nome){var n=function(x){return String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\b(ltda|me|spe|s\/?a|\d{4})\b/g,'').replace(/[^a-z0-9]+/g,' ').trim()},alvo=n(m.nome);
     Object.keys(OB).forEach(function(k){if(!id&&(n(OB[k].nome)===alvo||n(OB[k].nome).indexOf(alvo)>=0||alvo.indexOf(n(OB[k].nome))>=0))id=k})}
@@ -650,8 +670,10 @@ function paneContatos(c,o){
   var ls=(D.contatos||[]).filter(function(x){return x.situacao!=='inativo'}).filter(function(x){return x.cl===c.id||(o?x.ob===o.id:(OB[x.ob]&&(OB[x.ob].cls||[]).indexOf(c.id)>=0))});
   var h='<div class="secthead"><b>Contatos '+(o?'do projeto e ':'')+'do cliente</b><span class="sp"></span><button class="btn pri" onclick="novoContato()">Novo Contato</button></div>';
   if(!ls.length)return h+'<div class="info">Nenhum contato cadastrado. Cadastre quem fala pela construtora: financeiro (NF e cobrança), diretoria, arquitetura, obra, compras…</div>';
-  /* 22/12 (Ilacir: "não está cabendo na página"): telefone embaixo do e-mail, obra só pelo código, botões pequenos */
-  return h+'<div class="tablewrap" id="tw"><table><thead><tr><th>Nome</th><th>Papel</th><th>E-mail / telefone</th><th>Vale para</th><th>Recebe NF</th><th>Observação</th><th></th></tr></thead><tbody>'+ls.map(function(x){return '<tr><td class="w"><b>'+esc(x.nome)+'</b></td><td class="w">'+esc(x.papel)+'</td><td class="w">'+esc(x.email)+(x.tel?'<br><span class="mh">'+esc(x.tel)+'</span>':'')+'</td><td class="mh" title="'+esc(x.ob&&OB[x.ob]?OB[x.ob].nome:'')+'">'+(x.ob?esc(x.ob):'cliente')+'</td><td style="cursor:pointer" title="Clique para trocar sim/não" onclick="cfNF(\''+esc(x.id)+'\')">'+(x.nf==='sim'?'<span class="tag t-ok">sim</span>':'<span class="tag t-gray">não</span>')+'</td><td class="w mh">'+esc(x.obs||'')+'</td><td style="white-space:nowrap;width:1%"><button class="btn" title="Editar" style="padding:0 8px;min-width:0" onclick="ncEditar(\''+esc(x.id)+'\')">✎</button> <button class="btn" title="Excluir" style="padding:0 8px;min-width:0;color:#8E2A1F" onclick="ncRetirar(\''+esc(x.id)+'\')">✕</button></td></tr>'}).join('')+'</tbody></table></div>'+
+  /* 22/12 (Ilacir: "quebra de linha não… pode até abreviar sobrenome"): tudo em uma linha; nome longo vira "Danilo C."; o resto corta com … e mostra inteiro ao passar o mouse */
+  var cel=function(t,extra){return '<td class="ct1"'+(extra||'')+' title="'+esc(t)+'">'+esc(t)+'</td>'};
+  var abrev=function(n){n=String(n||'');if(n.length<=13||n.indexOf('@')>=0)return n;var p=n.split(/\s+/);return p[0]+' '+p.slice(1).map(function(w){return w.charAt(0).toUpperCase()+'.'}).join(' ')};
+  return h+'<style>.ctab{table-layout:fixed;width:100%}.ctab td.ct1,.ctab th{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style><div class="tablewrap" id="tw"><table class="ctab"><colgroup><col style="width:14%"><col style="width:18%"><col style="width:26%"><col style="width:80px"><col style="width:90px"><col><col style="width:84px"></colgroup><thead><tr><th>Nome</th><th>Papel</th><th>E-mail / telefone</th><th>Vale para</th><th>Recebe NF</th><th>Observação</th><th></th></tr></thead><tbody>'+ls.map(function(x){var et=x.email+(x.tel?' · '+x.tel:'');return '<tr><td class="ct1" title="'+esc(x.nome)+'"><b>'+esc(abrev(x.nome))+'</b></td>'+cel(x.papel)+cel(et)+'<td class="ct1 mh" title="'+esc(x.ob&&OB[x.ob]?OB[x.ob].nome:'')+'">'+(x.ob?esc(x.ob):'cliente')+'</td><td class="ct1" style="cursor:pointer" title="Clique para trocar sim/não" onclick="cfNF(\''+esc(x.id)+'\')">'+(x.nf==='sim'?'<span class="tag t-ok">sim</span>':'<span class="tag t-gray">não</span>')+'</td>'+cel(x.obs||'',' style="color:#5A6676"')+'<td style="white-space:nowrap"><button class="btn" title="Editar" style="padding:0 8px;min-width:0" onclick="ncEditar(\''+esc(x.id)+'\')">✎</button> <button class="btn" title="Excluir" style="padding:0 8px;min-width:0;color:#8E2A1F" onclick="ncRetirar(\''+esc(x.id)+'\')">✕</button></td></tr>'}).join('')+'</tbody></table></div>'+
    '<div class="info">Quem tem "Recebe NF = sim" aparece marcado na emissão da NF. A Caixa de Entrada usa esta lista para reconhecer quem mandou cada e-mail.</div>';
 }
 function cfNF(id){pedePin(function(){var x=(D.contatos||[]).filter(function(c){return c.id===id})[0];if(!x)return;var nv=x.nf==='sim'?'não':'sim';google.script.run.withSuccessHandler(function(){x.nf=nv;desenha();toast('Recebe NF: '+nv+' ✓')}).withFailureHandler(function(e){toast('Não gravou: '+(e.message||e))}).pgSalvar('ContatosFinanceiro',id,{nf:nv})})}
@@ -673,8 +695,9 @@ function ncRetirar(id){var x=(D.contatos||[]).filter(function(c){return c.id===i
 function ncRetirarOk(){var x=NC_.ret;if(!x)return;
   google.script.run.withSuccessHandler(function(){x.situacao='inativo';fecharModal();desenha();toast('Contato excluído ✓')}).withFailureHandler(function(e){toast('Não gravou: '+(e.message||e))}).pgSalvar('ContatosFinanceiro',x.id,{situacao:'inativo'})}
 function ncSalvar(){var g=function(i){var e=document.getElementById(i);return e?e.value.trim():''},c=NC_.c;if(!c)return;
-  if(!g('ncN')||!/@/.test(g('ncE'))){toast('Preencha nome e e-mail.');return}
-  var x={cl:g('ncV')?'':c.id,ob:g('ncV'),nome:g('ncN'),papel:g('ncP'),email:g('ncE'),tel:g('ncT'),nf:g('ncF'),obs:g('ncO')};
+  /* 22/12 (Ilacir: "não salvou"): e-mail genérico (financeiro@…) não tem pessoa: o nome é opcional e vira o próprio e-mail */
+  if(!/@/.test(g('ncE'))){var ee=document.getElementById('ncE');if(ee){ee.style.outline='2px solid #C0392B';ee.focus()}toast('Falta o e-mail.');return}
+  var x={cl:g('ncV')?'':c.id,ob:g('ncV'),nome:g('ncN')||g('ncE'),papel:g('ncP'),email:g('ncE'),tel:g('ncT'),nf:g('ncF'),obs:g('ncO')};
   if(NC_.ed){var ed=NC_.ed;google.script.run.withSuccessHandler(function(){Object.keys(x).forEach(function(k){ed[k]=x[k]});fecharModal();desenha();toast('Contato atualizado ✓')}).withFailureHandler(function(e){toast('Não gravou: '+(e.message||e))}).pgSalvar('ContatosFinanceiro',ed.id,x);return}
   x.id='CF'+Date.now();
   google.script.run.withSuccessHandler(function(){D.contatos=(D.contatos||[]).concat([x]);fecharModal();desenha();toast('Contato salvo ✓')}).withFailureHandler(function(e){toast('Não gravou: '+(e.message||e))}).pgInserir('ContatosFinanceiro',x)}
@@ -1015,6 +1038,8 @@ document.addEventListener('keydown',function(e){
 
 (function(){var m=document.getElementById('modal'),d=document.querySelector('.dlg');if(m&&d&&m.parentNode!==d)d.appendChild(m)})();
 
+/* 22/12 (Ilacir: "não pode ter 3 pontinhos sem que possamos saber o resto"): todo texto cortado com … mostra o conteúdo inteiro ao passar o mouse */
+document.addEventListener('mouseover',function(e){var t=e.target;for(var i=0;i<3&&t&&t.nodeType===1&&t!==document.body;i++,t=t.parentElement){if(t.scrollWidth>t.clientWidth+1&&getComputedStyle(t).textOverflow==='ellipsis'){if(!t.getAttribute('title'))t.setAttribute('title',(t.innerText||t.textContent||'').trim());return}}},true);
 /* PRÉVIA 05/11 — sem botão gigante: as ações do formulário sobem para a linha de botões de cima (Ilacir 00:46) */
 function FG_acoesTopo(){var tb=document.getElementById('toolbar');if(!tb)return;[].slice.call(tb.querySelectorAll('.tb.ext')).forEach(function(e){e.remove()});
 var m=document.querySelector('.dlg>.modal.on'),src=m?[].slice.call(m.querySelectorAll('.mfoot button')):[].slice.call(document.querySelectorAll('#pane .acoes-topo button'));
@@ -1172,6 +1197,58 @@ onAuthStateChanged(auth, async u => {
     $('fgMsg').textContent = /permission|insufficient/i.test(e.message) ? 'Esta conta (' + u.email + ') não tem acesso. Entre com a conta autorizada.' : 'Não abriu: ' + e.message;
   }
 });
+</script>
+<script id="fg-formatos">
+/* Ilacir 13/11/2026 08:37: "corrija as formatações de CPF, CEP, reais... têm que ser corrigidas automaticamente pelo painel,
+   independentemente de como o usuário digita". Vale para TODAS as páginas: o campo é reconhecido pelo rótulo
+   (CPF, CNPJ, CPF/CNPJ, CEP, R$ / Valor) ou por data-fmt="doc|cep|reais". CPF/CNPJ e CEP formatam enquanto digita;
+   valores em reais formatam ao sair do campo (1.234,56). */
+(function () {
+  if (window.__fgFormatos) return; window.__fgFormatos = 1;
+  function so(v) { return String(v || '').replace(/\D/g, ''); }
+  function doc(v) {
+    var d = so(v).slice(0, 14);
+    if (d.length <= 11) return d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2');
+    return d.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d{1,2})$/, '$1-$2');
+  }
+  function cep(v) { var d = so(v).slice(0, 8); return d.length > 5 ? d.slice(0, 5) + '-' + d.slice(5) : d; }
+  function num(s) {
+    s = String(s || '').replace(/[R$\s]/g, '');
+    if (!s) return null;
+    if (/,/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+    else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    var n = Number(s); return isFinite(n) ? n : null;
+  }
+  function reais(v) { var n = num(v); return n === null ? v : n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false }); }   // sem ponto de milhar dentro do campo: as telas leem 3551,41
+  function rotulo(e) {
+    var t = '';
+    try { if (e.labels && e.labels.length) t = e.labels[0].textContent; } catch (x) {}
+    if (!t && e.id) { var l = document.querySelector('label[for="' + e.id + '"]'); if (l) t = l.textContent; }
+    if (!t && e.parentElement && e.parentElement !== document.body && e.parentElement.querySelectorAll('input,select,textarea').length === 1) { var p = e.parentElement.querySelector('label'); if (p) t = p.textContent; }
+    return String(t || e.getAttribute('placeholder') || '');
+  }
+  function tipo(e) {
+    if (!e || e.tagName !== 'INPUT' || e.readOnly || e.disabled || /^(checkbox|radio|date|number|email|search|password)$/i.test(e.type)) return '';
+    var f = e.getAttribute('data-fmt'); if (f) return f === 'nao' ? '' : f;
+    var r = rotulo(e);
+    if (/buscar|procurar|pesquis/i.test(r + ' ' + (e.getAttribute('placeholder') || '')) || e.id === 'q') return '';
+    if (/\bCPF\b|\bCNPJ\b/.test(r)) return 'doc';
+    if (/\bCEP\b/.test(r)) return 'cep';
+    if (/R\$|\bvalor\b/i.test(r) && !/%|percent|al[ií]quota|quantidade|qtd/i.test(r)) return 'reais';
+    return '';
+  }
+  function aplica(e, final) {
+    var t = tipo(e); if (!t) return;
+    var v = e.value, n = t === 'doc' ? doc(v) : t === 'cep' ? cep(v) : (final ? reais(v) : v);
+    if (n !== v) { e.value = n; if (final) { try { e.dispatchEvent(new Event('change', { bubbles: true })); } catch (x) {} } }
+  }
+  document.addEventListener('input', function (ev) { var e = ev.target, t = tipo(e); if (t === 'doc' || t === 'cep') { var fim = e.selectionStart === e.value.length; aplica(e, false); if (fim) try { e.setSelectionRange(e.value.length, e.value.length); } catch (x) {} } }, true);
+  document.addEventListener('focusout', function (ev) { aplica(ev.target, true); }, true);
+  /* campos que já vêm preenchidos (ex.: CPF do cadastro) também aparecem formatados */
+  function todos() { [].forEach.call(document.querySelectorAll('input'), function (e) { if (document.activeElement !== e) { var t = tipo(e); if (t) { var v = e.value, n = t === 'doc' ? doc(v) : t === 'cep' ? cep(v) : reais(v); if (v && n !== v) e.value = n; } } }); }
+  var pend = 0; if (window.MutationObserver) new MutationObserver(function () { if (pend) return; pend = 1; setTimeout(function () { pend = 0; todos(); }, 50); }).observe(document.documentElement, { childList: true, subtree: true });
+  window.FG_fmt = { doc: doc, cep: cep, reais: reais, num: num };
+})();
 </script>
 </body>
 </html>
