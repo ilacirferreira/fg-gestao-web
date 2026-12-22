@@ -264,6 +264,7 @@ table.h1 .opc{display:none}
 .pgline{display:flex;align-items:center;justify-content:flex-end;gap:6px;font-size:12px;color:var(--mut)}
 table.h1 .opc{display:none}table.h2 .opc2{display:none}
 .btn.cinza{background:#E9ECF0;border-color:#C3CAD3;color:#8E99A6}
+@media(max-height:690px){#pane{padding:8px 12px;gap:6px}#pane .ficha{gap:2px 14px}#pane .fld{gap:0}#pane .fld input,#pane .fld select,#pane .fld .v{min-height:24px;padding:1px 7px}#pane .info{padding:3px 10px}}
 </style>
 </head>
 <body>
@@ -368,9 +369,12 @@ var SELOC={'sem copia':['t-gray','Sem Cópia'],'nao lido':['t-warn','Cópia a Co
 function seloDe(c){return c.selo||(c.arq?'nao lido':'sem copia')}
 function tagSelo(c){var x=SELOC[seloDe(c)];return '<span class="tag '+x[0]+'" title="'+esc(c.conferencia||'Sem cópia anexada.')+'">'+x[1]+'</span>'}
 var SITPARC={'paga':'t-ok','a vencer':'t-info','a conferir':'t-warn','permuta':'t-perm','provisória':'t-gray','paga sem NF':'t-warn','não recebível':'t-gray'};
-var HOJE=new Date(2026,10,2);
+var HOJE=new Date();HOJE.setHours(0,0,0,0);
 function dt(s){var p=s.split('/');return new Date(+p[2],+p[1]-1,+p[0])}
-PROPOSTAS.forEach(function(p){var v=new Date(dt(p.data).getTime()+30*864e5);p.val=('0'+v.getDate()).slice(-2)+'/'+('0'+(v.getMonth()+1)).slice(-2)+'/'+v.getFullYear();if(p.sit==='enviada'&&v<HOJE)p.sit='semresp';p.rev=[{r:'R00',data:p.data,valor:p.valor,obs:'Emitida'+(p.orig?' ('+p.orig+')':'')}]});
+function prepara(){PROPOSTAS.forEach(function(p){var v=new Date(dt(p.data).getTime()+(Number(p.validadeDias)||30)*864e5);p.val=('0'+v.getDate()).slice(-2)+'/'+('0'+(v.getMonth()+1)).slice(-2)+'/'+v.getFullYear();if(p.sit==='enviada'&&v<HOJE)p.sit='semresp';p.rev=[{r:'R00',data:p.data,valor:p.valor,obs:'Emitida'+(p.orig?' ('+p.orig+')':'')}]})}
+prepara();
+var FGASS={'Eng. Ilacir Ferreira':'6165/D-DF','Thiago Araujo Macedo':'24.571/D-DF'};   /* quem assina pela FG: escolher o nome já põe o CREA */
+var E=null;   /* ficha da proposta aberta (Entregar Proposta / Gerar Contrato) */
 var S={sel:{t:'contratos'},ab:{prop:1,ct:1,'cg-andamento':1},tab:0,pg:0,hist:[],busca:''};
 var PT=12,AJT=0;
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -382,14 +386,13 @@ function casaP(p){var q=S.busca.toLowerCase();return !q||(p.id+' '+p.cli+' '+p.o
 function casaC(c){var q=S.busca.toLowerCase();return !q||(c.id+' '+c.cli+' '+c.nome+' '+num(c.total)).toLowerCase().indexOf(q)>=0}
 function pById(id){return PROPOSTAS.filter(function(p){return p.id===id})[0]}
 function cById(id){return CONTRATOS.filter(function(c){return c.id===id})[0]}
-var TB=[['Voltar','voltar',''],['Início','inicio',''],['Nova Proposta','novaProposta','novo'],['Gerar Contrato','gerarSel',''],['Relatório de Propostas','relatorio',''],['Limpar Filtros','limpar','']];
-function desenhaToolbar(){document.getElementById('toolbar').innerHTML=TB.map(function(b){return '<button class="tb '+b[2]+'" onclick="'+b[1]+'()">'+b[0]+'</button>'}).join('')}
+var TB=[['Voltar','voltar',''],['Início','inicio',''],['Entregar Proposta','entregarProposta','novo'],['Gerar Contrato','gerarSel',''],['Relatório de Propostas','relatorio',''],['Limpar Filtros','limpar','']];
+function desenhaToolbar(){document.getElementById('toolbar').innerHTML=(E||M?TB.slice(0,2):TB).map(function(b){return '<button class="tb '+b[2]+'" onclick="'+b[1]+'()">'+b[0]+'</button>'}).join('')}
 function guarda(){S.hist.push(JSON.stringify({sel:S.sel,tab:S.tab,pg:S.pg}))}
-function voltar(){if(!S.hist.length){toast('Nada para voltar.');return}var h=JSON.parse(S.hist.pop());S.sel=h.sel;S.tab=h.tab;S.pg=h.pg;desenha()}
-function inicio(){S.hist=[];S.sel={t:'contratos'};S.ab={prop:1,ct:1,'cg-andamento':1};S.tab=0;S.pg=0;S.busca='';document.getElementById('busca').value='';desenha()}
+function voltar(){if(M){var tem=M.ficha;M=null;if(tem){S.sel={t:'ficha'};desenha();return}S.hist=[];S.sel={t:'propostas'};desenha();return}if(E){if(podeSair())cancelaFicha();return}if(!S.hist.length){toast('Nada para voltar.');return}var h=JSON.parse(S.hist.pop());S.sel=h.sel;S.tab=h.tab;S.pg=h.pg;desenha()}
+function inicio(){if(M&&!M.ficha)M=null;if(E){if(!podeSair())return;largaFicha()}M=null;S.hist=[];S.sel={t:'contratos'};S.ab={prop:1,ct:1,'cg-andamento':1};S.tab=0;S.pg=0;S.busca='';document.getElementById('busca').value='';desenha()}
 function limpar(){S.busca='';document.getElementById('busca').value='';desenha()}
 function relatorio(){toast('Ainda não disponível: PDF com as propostas por situação, taxa de aceite e as que vencem em 7 dias.')}
-function novaProposta(){toast('Ainda não disponível: abre o editor de proposta (o mesmo do Gerador: tipo, R$/m² ou fechado, escopo, etapas, pagamento, captação, validade).')}
 function gerarSel(){var s=S.sel;if(s.t==='prop'){var p=pById(s.id);if(p.sit==='aceita'&&!p.ct)return gerarContrato(p.id);if(p.ct)return toast('Esta proposta já tem contrato: '+p.ct+'.');}toast('Gerar Contrato só a partir de uma proposta Aceita (escolha na árvore).')}
 /* árvore */
 var CHEV='<svg class="chev{op}" viewBox="0 0 12 12"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
@@ -398,7 +401,7 @@ function no(cls,sel,ab,nome,dir,click,ind){return '<div class="node '+cls+(sel?'
 function eq(a){var s=S.sel;for(var k in a)if(a[k]!==s[k])return false;for(var k2 in s)if(!(k2 in a))return false;return true}
 function selJ(o){return 'sel('+esc(JSON.stringify(o)).replace(/"/g,"'")+')'}
 function tog(k){if(S.ab[k])delete S.ab[k];else S.ab[k]=1}
-function sel(o){guarda();S.sel=o;S.tab=0;S.pg=0;desenha()}
+function sel(o){if(M&&!M.ficha)M=null;if(E){toast('Salve ou cancele a proposta aberta antes de sair.');return}guarda();S.sel=o;S.tab=0;S.pg=0;desenha()}
 var GP=[['rascunho','Rascunhos'],['enviada','Enviadas (dentro da validade)'],['semresp','Sem Resposta (validade vencida)'],['aceita','Aceitas'],['recusada','Recusadas']];
 var GC=[['andamento','Em Andamento'],['permuta','Permutas'],['quitado','Quitados'],['encerrado','Encerrados']];
 function desenhaArvore(){var h='',q=S.busca;
@@ -437,6 +440,12 @@ var ac=PROPOSTAS.filter(function(p){return p.sit==='aceita'}).length,dec=PROPOST
 head='<div><div class="crumb">'+crumb+'</div><div class="headtitle">'+(s.t==='propostas'?'Propostas':GP.filter(function(g){return g[0]===s.g})[0][1])+'</div></div>';
 kp=kpi('Propostas',lp.length,'')+kpi('Valor proposto',brl(lp.reduce(function(a,p){return a+p.valor},0)),'')+kpi('Taxa de aceite',Math.round(ac/dec*100)+'%',ac+' aceitas de '+dec+' enviadas')+kpi('Vencem em 7 dias',PROPOSTAS.filter(function(p){if(p.sit!=='enviada')return false;var d=(dt(p.val)-HOJE)/864e5;return d>=0&&d<=7}).length,'validade de 30 dias','',"sel({t:'pgrp',g:'enviada'})");
 tabs=['Lista de Propostas'];pane=paneLista(lp);
+}else if(s.t==='entrega'){
+head='<div><div class="crumb">'+crumb+'</div><div class="headtitle">'+(M.ficha?'Juntar Material':'Entregar Proposta')+'</div></div>';kp='';tabs=['Material para o contrato'];pane=paneEntrega();
+}else if(s.t==='ficha'){
+head='<div><div class="crumb">'+crumb+' › '+(E.f.id?'Contrato da proposta':'Proposta entregue')+'</div><div class="headtitle">'+esc(E.f.projeto.nome||E.f.numero||'Proposta')+'</div></div>';
+kp=kpFicha();
+pane=paneFicha();
 }else if(s.t==='prop'){var p=pById(s.id);
 head='<div><div class="crumb">'+crumb+' › Propostas › '+SITP[p.sit][1]+'</div><div class="headtitle">'+esc(p.cli)+' — <span style="color:#A3271B">'+esc(curto(p.obra))+'</span></div></div><div class="tags">'+tagP(p.sit)+'</div>';
 kp=kpi('Valor',p.valor?brl(p.valor):'nos PDFs','')+kpi('Área',num(p.area)+' m²','')+kpi('R$ por m²',p.valor&&p.area?brl(p.valor/p.area):'—','referência: 10/m² prédio · 50/m² casa')+kpi('Validade',p.val,p.sit==='semresp'?'vencida — sem resposta':'30 dias após o envio');
@@ -444,7 +453,7 @@ tabs=['Proposta','Revisões'];pane=S.tab===0?paneProp(p):paneRev(p);
 }
 document.getElementById('head').innerHTML=head;document.getElementById('kpis').innerHTML=kp;
 document.getElementById('tabs').innerHTML=tabs.map(function(t,i){return '<div class="tab'+(i===S.tab?' on':'')+'" onclick="S.tab='+i+';S.pg=0;desenhaPainel()">'+t+'</div>'}).join('');
-document.getElementById('pane').innerHTML=pane;if(!AJT)setTimeout(ajustaTabela,0)}
+document.getElementById('pane').innerHTML=pane;if(E&&s.t==='ficha'){desenhaAbas();[].forEach.call(document.querySelectorAll('#pane textarea[rows]'),cresce);return}if(!AJT)setTimeout(ajustaTabela,0)}
 function paneContratos(ls){var rows=ls.map(function(c){var ar=areceber(c);return '<tr class="clk" onclick="'+selJ({t:'ct',id:c.id})+'"><td style="color:#A3271B;font-weight:600">'+esc(curto(c.nome))+'</td><td class="opc">'+esc(c.capt)+'</td><td class="r">'+num(c.total)+'</td><td class="r">'+num(c.fat)+'</td><td class="r cr">'+num(c.rec)+'</td><td class="r">'+(ar?'<b class="db">'+num(ar)+'</b>':'—')+'</td><td class="r"><b>'+num(saldo(c))+'</b></td><td>'+tagC(c.sit)+'</td><td>'+tagSelo(c)+'</td></tr>'});
 var ruins=ls.filter(function(c){return seloDe(c)==='outra obra'});
 return '<div class="tablewrap" id="tw"><table><thead><tr><th>Projeto</th><th class="opc">Captação</th><th class="r">Valor</th><th class="r">Faturado</th><th class="r">Recebido (líq.)</th><th class="r">NF a receber</th><th class="r">A faturar</th><th>Situação</th><th>Contrato</th></tr></thead><tbody>'+paginar(rows)+'</tbody></table></div>'+pgLine(rows.length)+(ruins.length?'<div class="info" style="cursor:pointer;border-left:4px solid #A3271B" onclick="'+selJ({t:'ct',id:ruins[0].id}).replace(/"/g,'&quot;')+'">⚠ '+ruins.map(function(c){return esc(curto(c.nome))}).join(', ')+': o contrato anexado não é desta obra. Clique para ver.</div>':'')}
@@ -454,15 +463,15 @@ function paneParcelas(c){window.__ctAtual=c;var rows=c.parc.map(function(x,i){re
 var px=PSEL!=null&&c.parc[PSEL];if(px&&px[4]==='paga')px=null;return (px?'<div class="acoes-topo">'+(px[4]==='não recebível'?'<button class="btn pri" onclick="parcReceb(window.__ctAtual,true)">Voltar a Receber</button>':'<button class="btn verm" onclick="parcReceb(window.__ctAtual,false)">Não Recebível</button>')+'</div>':'')+'<div class="secthead"><b>Parcelas do contrato</b><span class="sp"></span><button class="btn" onclick="FG_ir(\'projetos\')">Abrir Projeto</button><button class="btn pri" onclick="toast(\'Ainda não disponível: aditivo com motivo, valor e novas parcelas; o contrato original não muda.\')">Novo Aditivo</button></div>'+
 '<div class="tablewrap" id="tw"><table><thead><tr><th>Parcela</th><th>NF</th><th class="r">Bruto</th><th>Recebido / previsto</th><th>Situação</th></tr></thead><tbody>'+paginar(rows)+'</tbody></table></div>'+pgLine(rows.length)+(c.obs?'<div class="info">'+esc(c.obs)+'</div>':'')}
 function fld(l,v,cls,span){return '<div class="fld'+(span?' s'+span:'')+'"><label>'+l+'</label><div class="v'+(cls?' '+cls:'')+(v?'':' vz')+'">'+(v?esc(v):'a preencher')+'</div></div>'}
-function paneDadosCt(c,p){return '<div class="ficha">'+fld('Contrato',c.id,'sis')+fld('Cliente (tomador da NF)',c.cli,'',2)+fld('Projeto',c.nome,'',2)+fld('Captação',c.capt)+fld('Forma de pagamento',c.pag,'',3)+fld('Proposta de origem',p?p.id+' · '+p.data:'sem proposta no sistema','sis')+fld('Aceite',p&&p.aceite||'','sis',2)+fld('ART',c.art,'')+fld('Multa rescisória','2% (modelo FG)','sis')+fld('Emissão da NF','manual','sis')+'</div>'+
+function paneDadosCt(c,p){return '<div class="ficha">'+fld('Contrato',c.numero?'Nº '+c.numero:c.id,'sis')+fld('Cliente (tomador da NF)',c.cli,'',2)+fld('Projeto',c.nome,'',2)+fld('Captação',c.capt)+fld('Forma de pagamento',c.pag,'',3)+fld('Proposta de origem',p?p.id+' · '+p.data:'sem proposta no sistema','sis')+fld('Aceite',p&&p.aceite||'','sis',2)+fld('ART',c.art,'')+fld('Multa rescisória','2% (modelo FG)','sis')+fld('Emissão da NF','manual','sis')+'</div>'+
 '<div class="info" title="'+esc(c.conferencia||'')+'">'+tagSelo(c)+(c.conferencia?' <span style="margin-left:6px">'+esc(c.confResumo||'detalhes ao parar o mouse')+'</span>':' <span style="margin-left:6px">Anexe a cópia assinada pelas partes: o Gestão lê o PDF e confere partes e obra.</span>')+'</div>'+
-'<div class="secthead"><span class="sp"></span>'+(c.arq?'<span class="opc" style="color:#5A6B7D;font-size:.9em;margin-right:8px">Anexado em '+esc(c.arqEm||'')+'</span>':'')+'<button class="btn" onclick="ctAnexar(\''+c.id+'\')">'+(c.arq?'Trocar Contrato':'Anexar Contrato')+'</button><button class="btn" onclick="ctVer(\''+c.id+'\')">Ver Contrato</button>'+(c.arq?'<button class="btn" onclick="ctLerDeNovo(\''+c.id+'\')">Ler de Novo</button>':'')+(c.arq&&seloDe(c)!=='outra obra'&&seloDe(c)!=='conferido'?'<button class="btn pri" title="Só o Ilacir ou o Colaborador 1, depois de olhar o PDF" onclick="ctConfirmar(\''+c.id+'\')">Confirmar: Assinado e Conferido</button>':'')+'<button class="btn pri" onclick="FG_rasc(\'Enviar e-mail — contrato\')">Enviar Contrato</button></div>'}
+'<div class="secthead"><span class="sp"></span>'+(c.arq?'<span class="opc" style="color:#5A6B7D;font-size:.9em;margin-right:8px">Anexado em '+esc(c.arqEm||'')+'</span>':'')+'<button class="btn" onclick="ctAnexar(\''+c.id+'\')">'+(c.arq?'Trocar Contrato':'Anexar Contrato')+'</button>'+(c.minuta&&!c.arq&&p&&p.fichaPr?'<button class="btn" title="Enquanto não houver cópia assinada" onclick="gerarContrato(\''+p.id+'\')">Corrigir Contrato</button>':'')+'<button class="btn" onclick="ctVer(\''+c.id+'\')">Ver Contrato</button>'+(c.arq?'<button class="btn" onclick="ctLerDeNovo(\''+c.id+'\')">Ler de Novo</button>':'')+(c.arq&&seloDe(c)!=='outra obra'&&seloDe(c)!=='conferido'?'<button class="btn pri" title="Só o Ilacir ou o Colaborador 1, depois de olhar o PDF" onclick="ctConfirmar(\''+c.id+'\')">Confirmar: Assinado e Conferido</button>':'')+'<button class="btn pri" onclick="FG_rasc(\'Enviar e-mail — contrato\')">Enviar Contrato</button></div>'}
 /* Ilacir 13/11 15:59: anexar o PDF do contrato e abrir pelo Ver Contrato */
 function ctDe(id){return cById(id)}
 function ctAtualiza(r){var c=ctDe(r.id);if(c)Object.keys(r).forEach(function(k){c[k]=r[k]});desenhaPainel()}
 function ctLerDeNovo(id){toast('Lendo o PDF…');google.script.run.withSuccessHandler(function(r){ctAtualiza(r);toast('Leitura feita ✓')}).withFailureHandler(function(e){toast('Não leu: '+(e&&e.message||e))}).ctReconferir(id)}
 function ctConfirmar(id){toast('Gravando…');google.script.run.withSuccessHandler(function(r){ctAtualiza(r);toast('Assinado e conferido ✓')}).withFailureHandler(function(e){toast(String(e&&e.message||e))}).ctConfirmarAssinado(id)}
-function ctVer(id){var c=ctDe(id);if(!c||!c.arq){toast('Nenhum contrato anexado ainda: use Anexar Contrato.');return}window.open('https://drive.google.com/file/d/'+c.arq+'/view','_blank')}
+function ctVer(id){var c=ctDe(id);if(c&&!c.arq&&c.minuta){window.open('https://drive.google.com/file/d/'+c.minuta+'/view','_blank');return}if(!c||!c.arq){toast('Nenhum contrato anexado ainda: use Anexar Contrato.');return}window.open('https://drive.google.com/file/d/'+c.arq+'/view','_blank')}
 function ctAnexar(id){var i=document.getElementById('ctArq');if(!i){i=document.createElement('input');i.type='file';i.id='ctArq';i.accept='application/pdf';i.style.display='none';document.body.appendChild(i)}
   i.onchange=function(){var f=i.files[0];i.value='';if(!f)return;if(!/\.pdf$/i.test(f.name)){toast('Escolha um arquivo PDF.');return}toast('Enviando '+f.name+'…');var rd=new FileReader();
     rd.onload=function(){google.script.run.withSuccessHandler(function(r){var c=ctDe(id);if(c){Object.keys(r).forEach(function(k){c[k]=r[k]})}toast('Contrato anexado ✓ — '+((SELOC[r.selo]||[])[1]||'lido'));desenhaPainel()}).withFailureHandler(function(e){toast('Não anexou: '+(e&&e.message||e))}).ctAnexarContrato(id,f.name,String(rd.result).split(',')[1])};rd.readAsDataURL(f)};i.click()}
@@ -478,7 +487,108 @@ function paneRev(p){return '<div class="tablewrap" id="tw"><table><thead><tr><th
 function enviarProp(id){abrirModal('Enviar Proposta','<div class="info dica">A proposta sai por e-mail de fgengenhariadf@gmail.com, com o PDF no Formulário Padrão. Você confere o e-mail antes (destinatários, texto e anexo). A validade de 30 dias começa a contar no envio.</div>',[['Cancelar','fecharModal()',''],['Conferir E-mail','fecharModal();FG_rasc(\'Enviar e-mail — proposta\')','pri']])}
 function recusar(id){abrirModal('Marcar Recusada','<div class="mgrid"><div class="fld" style="grid-column:span 2"><label>Motivo</label><select><option>Preço</option><option>Prazo</option><option>Escolheu outro escritório</option><option>Obra adiada ou cancelada</option><option>Outro</option></select></div><div class="fld" style="grid-column:span 2"><label>Observação</label><textarea></textarea></div></div>',[['Cancelar','fecharModal()',''],['Salvar','(function(){var m=document.querySelector(\'#mbody select\').value;var p=pById(\''+id+'\');p.sit=\'recusada\';p.obs=\'Recusada: \'+m;if(window.FG_hook)FG_hook(\'prop\',{p:p});fecharModal();desenha();toast(\'Salvo ✓\')})()','pri']])}
 function aceite(id){abrirModal('Registrar Aceite','<div class="mgrid"><div class="fld"><label>Data do aceite</label><input placeholder="dd/mm/aaaa"></div><div class="fld"><label>Meio</label><select><option>E-mail "de acordo"</option><option>Proposta assinada</option><option>Assinatura digital</option><option>WhatsApp</option></select></div><div class="fld"><label>Quem aceitou</label><input></div><div class="fld"><label>Link ou anexo</label><input type="file"></div></div>',[['Cancelar','fecharModal()',''],['Salvar Aceite','(function(){var x=document.querySelectorAll(\'#mbody input,#mbody select\');var p=pById(\''+id+'\');p.sit=\'aceita\';p.aceite=(x[0].value||\'data a informar\')+\' · \'+x[1].value+(x[2].value?\' · \'+x[2].value:\'\');if(window.FG_hook)FG_hook(\'prop\',{p:p});fecharModal();desenha();toast(\'Aceite salvo ✓ — Gerar Contrato liberado\')})()','ok']])}
-function gerarContrato(id){var p=pById(id);abrirModal('Gerar Contrato','<div class="info dica">O contrato sai do modelo FG (multa rescisória de 2%) com os dados da proposta '+esc(p.id)+'. As parcelas saem da forma de pagamento ("'+esc(p.pag)+'") e entram no projeto, nas Previsões e em Notas Fiscais › Para Emitir. Captação: <b>'+esc(p.capt)+'</b> (obrigatória para ativar).</div>',[['Cancelar','fecharModal()',''],['Gerar Contrato','fecharModal();toast(\'Ainda não disponível: no sistema cria o contrato e as parcelas.\')','pri']])}
+function gerarContrato(id){var p=pById(id),f=null;try{f=JSON.parse(p.fichaPr||'null')}catch(e){}
+  if(!f){f=fichaVazia();f.numero=p.numero||'';f.data=p.data;f.valor=String(p.valor||'');f.valorProposta=f.valor;f.capt=p.capt||'';f.cliente.nome=String(p.cli||'').replace(/ \(.*\)$/,'');f.projeto.nome=p.obra||'';f.projeto.area=num(p.area)}
+  f.id=p.id;f.sit='aceita';abrirFicha(f)}
+/* ===== 22/12/2026 — Entregar Proposta e Gerar Contrato (Ilacir: "quero motor, não quero fazer por fora") =====
+   E = {f: ficha, nome, b64}. O PDF é lido no servidor; aqui se confere, completa e salva. Nada é enviado ao cliente. */
+E=null;var CAPTS=['Ilacir','Thiago','Rebeca','Sem captação'];
+function fichaVazia(){var h=new Date(),z=function(n){return ('0'+n).slice(-2)},n=3,a=String(h.getFullYear());if(a!=='2026')n=0;CONTRATOS.forEach(function(c){var m=/^(\d+)\/(\d{4})$/.exec(c.numero||'');if(m&&m[2]===a)n=Math.max(n,+m[1])});
+  return {numero:'',data:'',validade:'30',valorProposta:'',pagProposta:[],sit:'enviada',contato:'',cliente:{id:'',nome:'',doc:'',end:'',bairro:'',cidade:'',uf:'',cep:'',rep:'',repCpf:'',repRg:'',cargo:'',email:'',tel:''},projeto:{id:'',nome:'',end:'',bairro:'',cidade:'',uf:'',area:''},tipo:'',objeto:'',escopo:[],fora:[],etapas:[],capt:'',valor:'',parcelas:[],ctNumero:('00'+(n+1)).slice(-3)+'/'+a,ctData:z(h.getDate())+'/'+z(h.getMonth()+1)+'/'+a,fgNome:'',fgCrea:'',avisos:[]}}
+function abrirFicha(f,nome,b64,ex){guarda();E={f:f,nome:nome||'',b64:b64||'',ex:ex||[]};window.__fgGravando=1;S.sel={t:'ficha'};S.tab=0;S.pg=0;desenha()}
+/* ---- lugar de entregar: proposta em PDF, prints (arrastar, escolher ou Ctrl+V) e texto colado ---- */
+var M=null;
+function entregarProposta(){if(M)return;guarda();M={arqs:[],texto:'',ficha:null};S.sel={t:'entrega'};S.tab=0;desenha()}
+function maisMaterial(){M={arqs:[],texto:'',ficha:E.f};S.sel={t:'entrega'};desenha()}
+function entregaEscolher(){var i=document.getElementById('prArq');if(!i){i=document.createElement('input');i.type='file';i.id='prArq';i.multiple=true;i.accept='application/pdf,image/*';i.style.display='none';document.body.appendChild(i)}i.onchange=function(){poeArqs([].slice.call(i.files));i.value=''};i.click()}
+function poeArqs(fs){fs.forEach(function(f,n){var nome=f.name||'';if(!/\.(pdf|png|jpe?g|webp|heic)$/i.test(nome)){if(/^image\//.test(f.type))nome='print '+(M.arqs.length+n+1)+'.'+(f.type.split('/')[1]||'png').replace('jpeg','jpg');else{toast('Não leio este tipo de arquivo: '+nome);return}}
+  if(nome==='image.png')nome='print '+(M.arqs.length+n+1)+'.png';var rd=new FileReader();rd.onload=function(){if(!M)return;M.arqs.push({nome:nome,b64:String(rd.result).split(',')[1]});guardaTexto();desenhaPainel()};rd.readAsDataURL(f)})}
+function guardaTexto(){var t=document.getElementById('prTexto');if(t&&M)M.texto=t.value}
+function tiraArq(i){guardaTexto();M.arqs.splice(i,1);desenhaPainel()}
+function paneEntrega(){return '<div class="acoes-topo"><button class="btn pri" onclick="lerMaterial()">'+(M.ficha?'Ler e Juntar':'Ler Material')+'</button></div>'+(M.erro?'<div class="info" style="font-weight:600;color:#A3271B;background:#FFF6E5;border-color:#E6C27A">'+esc(M.erro)+'</div>':'')+
+  '<div class="drop" onclick="entregaEscolher()" style="cursor:pointer;padding:26px 12px;font-size:15px;line-height:1.6"><b>'+(M.ficha?'Solte aqui o que chegou depois':'Solte aqui a proposta em PDF e os prints do WhatsApp')+'</b><br>ou clique para escolher · print copiado: Ctrl+V</div>'+
+  '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px">'+M.arqs.map(function(a,i){return '<div class="file" style="padding:5px 10px"><span class="tag '+(/pdf$/i.test(a.nome)?'t-bad':'t-info')+'">'+(/pdf$/i.test(a.nome)?'PDF':'Print')+'</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(a.nome)+'</span><button class="mini" title="Tirar" onclick="tiraArq('+i+')">×</button></div>'}).join('')+'</div>'+
+  '<div class="fld" style="flex:1;min-height:0"><label>Ou cole o texto: dados da empresa, quem assina (nome, RG e CPF), valor e pagamento fechados</label><textarea id="prTexto" style="flex:1;min-height:80px;resize:none;padding:8px 10px;border:1px solid #B8C0CA;border-radius:3px;background:#FFFBEA;line-height:1.45">'+esc(M.texto)+'</textarea></div>'}
+function lerMaterial(){guardaTexto();if(!M.arqs.length&&!M.texto.trim()){M.erro='Entregue a proposta em PDF, um print ou cole o texto.';desenhaPainel();return}
+  M.erro='';ocupa('Lendo o material…');var m=M;google.script.run.withSuccessHandler(function(r){ocupa('');var p=r.prop>=0?m.arqs[r.prop]:null,ex=m.arqs.filter(function(a,i){return i!==r.prop});M=null;
+    if(m.ficha){E.f=r.ficha;E.mexeu=1;E.ex=(E.ex||[]).concat(ex);S.sel={t:'ficha'};S.tab=0;desenha()}else abrirFicha(r.ficha,p?p.nome:'',p?p.b64:'',ex);toast('Material lido ✓ — confira e complete')}).withFailureHandler(function(e){ocupa('');m.erro=String(e&&e.message||e);desenhaPainel()}).prLerMaterial(m.arqs,m.texto,m.ficha)}
+/* soltar ou colar em qualquer lugar da página */
+document.addEventListener('dragover',function(e){e.preventDefault()});
+document.addEventListener('drop',function(e){e.preventDefault();var fs=e.dataTransfer?[].slice.call(e.dataTransfer.files):[];if(!fs.length)return;if(!M){if(E){if(temCt())return;maisMaterial()}else entregarProposta()}poeArqs(fs)});
+document.addEventListener('paste',function(e){if(!M)return;var fs=[].slice.call((e.clipboardData||{}).files||[]);if(fs.length){e.preventDefault();poeArqs(fs)}});
+function ocupa(t){var o=document.getElementById('prOcupa');if(!t){if(o)o.remove();return}if(!o){o=document.createElement('div');o.id='prOcupa';o.style.cssText='position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(220,225,231,.6);z-index:99;font:600 20px Segoe UI,Arial,sans-serif;color:#1F3B5C';document.body.appendChild(o)}
+  o.innerHTML='<div style="background:#fff;padding:18px 34px;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.22)"></div>';var c=o.firstChild,s=0;c.textContent=t;clearInterval(o._t);o._t=setInterval(function(){if(!o.parentNode){clearInterval(o._t);return}s++;c.textContent=t+' '+s+' s'},1000)}
+function avisa(t,e){E&&(E.erro=t+': '+(e&&e.message||e));if(E)desenhaPainel();else toast(t+': '+(e&&e.message||e))}
+function recebe(d){if(!d)return;PROPOSTAS=d.propostas;CONTRATOS=d.contratos;prepara()}
+function largaFicha(){E=null;window.__fgGravando=0}
+/* dinheiro na tela: "19.000,00" ↔ centavos */
+function cen(v){v=String(v==null?'':v).replace(/R\$|\s/g,'');if(!v)return 0;if(/,/.test(v))v=v.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(v))v=v.replace(/\./g,'');var n=Math.round(Number(v)*100);return isFinite(n)?n:0}
+function cTx(c){return (c/100).toFixed(2)}
+function pega(k){return k.split('.').reduce(function(o,x){return o==null?o:o[x]},E.f)}
+function poe(k,v){var a=k.split('.'),u=a.pop(),o=a.reduce(function(o,x){return o[x]},E.f);o[u]=v}
+var DIN={valor:1};
+function muda(k,el){var v=el.value.trim();if(DIN[k.split('.').pop()])v=v?cTx(cen(v)):'';if(/\.pct$/.test(k))v=v.replace(',','.').replace(/[^\d.]/g,'');poe(k,v);E.erro='';E.mexeu=1;
+  if(k==='valor')reparte();else if(/\.pct$/.test(k))reparte();else if(/^parcelas\.\d+\.valor$/.test(k)){var t=cen(E.f.valor),i=k.split('.')[1];E.f.parcelas[i].pct=t?String(Math.round(cen(v)/t*1e4)/100):''}
+  if(k==='fgNome'&&FGASS[v])E.f.fgCrea=FGASS[v];if(k==='cliente.doc'&&v)buscaDoc(v);if(k==='sit')desenhaPainel();else refresca()}
+/* atualiza os campos no lugar, sem redesenhar: o Tab e o clique nos botões continuam valendo */
+function pfis(){return String(E.f.cliente.doc||'').replace(/\D/g,'').length===11}
+function mostra(k,v){v=v==null?'':v;var u=k.split('.').pop();return DIN[u]&&v?num(cen(v)/100):u==='pct'?String(v).replace('.',','):String(v)}
+function emFalta(k,v){if(/^(cliente\.(bairro|cep|email|tel|repCpf|repRg)|projeto\.(bairro|cidade|uf)|aceite|tipo)$/.test(k))return false;if(/^cliente\.(rep|cargo)$/.test(k)&&pfis())return false;if(/^ctData$|\.prev$/.test(k))return !dataOk(v);return !String(v==null?'':v).trim()}
+function refresca(){[].forEach.call(document.querySelectorAll('#pane [data-k]'),function(e){var k=e.getAttribute('data-k'),v=pega(k);if(e.tagName==='INPUT'&&e!==document.activeElement)e.value=mostra(k,v);if(e.tagName!=='TEXTAREA'||e.rows===1){var f=!e.readOnly&&emFalta(k,v);if(e.readOnly)return;e.style.borderColor=f?'#D9A400':'#B8C0CA';e.style.background=f?'#FFF1B8':'#FFFBEA'}});
+  var so=document.getElementById('prSoma');if(so)so.innerHTML=txSoma();var df=document.getElementById('prDif');if(df)df.innerHTML=txDif();var er=document.getElementById('prErro');if(er){er.textContent=txErro();er.style.display=txErro()?'':'none'}document.getElementById('kpis').innerHTML=kpFicha();desenhaAbas()}
+function txSoma(){var a=somaParc(),t=cen(E.f.valor),ok=t&&a===t;return '<span style="color:'+(ok?'#1E5E38':'#A3271B')+'">soma '+brl(a/100)+(ok?' ✓':' — tem de ser '+brl(t/100))+'</span>'}
+function txDif(){var pr=cen(E.f.valorProposta),t=cen(E.f.valor);return pr?brl(pr/100)+(t&&t!==pr?' · '+(t<pr?'desconto de ':'acréscimo de ')+brl(Math.abs(pr-t)/100):''):'—'}
+function mudaLista(k,el){E.mexeu=1;poe(k,el.value.split('\n').map(function(x){return x.trim()}).filter(Boolean));desenhaAbas()}
+/* valor de cada parcela pelo %, com a sobra dos centavos na última quando os % fecham 100 */
+function reparte(){var t=cen(E.f.valor),P=E.f.parcelas,s=0,sp=P.reduce(function(a,p){return a+Number(p.pct||0)},0);P.forEach(function(p,i){var v=Math.round(t*Number(p.pct||0)/100);if(i===P.length-1&&Math.abs(sp-100)<.001)v=t-s;s+=v;p.valor=v?cTx(v):''})}
+(function(){var d=document.createElement('div'),o=function(id,l){return '<datalist id="'+id+'">'+l.map(function(x){return '<option value="'+esc(x)+'">'}).join('')+'</datalist>'};d.innerHTML=o('dlFg',Object.keys(FGASS))+o('dlCargo',['Sócio-proprietário','Sócio-administrador','Procurador'])+o('dlMarco',['Na contratação','Na entrega das pré-formas','Na entrega das formas definitivas','Na entrega dos projetos']);document.body.appendChild(d)})();
+function maisParc(){E.f.parcelas.push({pct:'',valor:'',marco:'',prev:''});desenhaPainel()}
+function menosParc(i){E.f.parcelas.splice(i,1);desenhaPainel()}
+/* prazo pode ser data ("11/01/2027") ou condição por extenso: o campo cresce com o texto */
+function prazoIn(i){var k='etapas.'+i+'.prazo';return '<textarea data-k="'+k+'" rows="1" placeholder="Prazo: data ou condição" style="display:block;width:100%;resize:none;overflow:hidden;padding:4px 7px;line-height:1.35;border:1px solid;border-radius:3px;'+est(k)+'" oninput="cresce(this)" onchange="muda(\''+k+'\',this)">'+esc(pega(k)||'')+'</textarea>'}
+function cresce(e){e.style.height='auto';e.style.height=(e.scrollHeight+2)+'px'}
+function maisEtapa(){E.f.etapas.push({etapa:'',prazo:''});desenhaPainel()}
+function menosEtapa(i){E.f.etapas.splice(i,1);desenhaPainel()}
+function buscaDoc(v){google.script.run.withSuccessHandler(function(r){if(!E)return;E.f.cliente.doc=r.doc;if(r.achou){var c=E.f.cliente;Object.keys(r.cliente).forEach(function(k){if(r.cliente[k])c[k]=r.cliente[k]});toast('Cliente já cadastrado: '+r.cliente.id+' ✓')}refresca()}).withFailureHandler(function(e){avisa('CNPJ ou CPF',e)}).prClientePorDoc(v)}
+function dataOk(s){var m=/^(\d\d)\/(\d\d)\/(\d{4})$/.exec(s||'');if(!m)return false;var d=new Date(+m[3],+m[2]-1,+m[1]);return d.getDate()===+m[1]&&d.getMonth()===+m[2]-1}
+/* o que falta em cada aba para gerar o contrato (o servidor confere de novo) */
+function faltaAba(){var f=E.f,c=f.cliente,p=f.projeto,n=[0,0,0],q=function(a,v){if(!String(v==null?'':v).trim())n[a]++},pf=String(c.doc||'').replace(/\D/g,'').length===11;
+  [c.doc,c.nome,c.end,c.cidade,c.uf,p.nome,p.end,p.area].forEach(function(v){q(0,v)});if(!pf){q(0,c.rep);q(0,c.cargo)}
+  if(!cen(f.valor))n[1]++;q(1,f.capt);q(1,f.ctNumero);if(!dataOk(f.ctData))n[1]++;q(1,f.fgNome);q(1,f.fgCrea);if(!f.parcelas.length)n[1]++;f.parcelas.forEach(function(x){q(1,x.marco);if(!dataOk(x.prev))n[1]++});if(f.parcelas.length&&somaParc()!==cen(f.valor))n[1]++;
+  q(2,f.objeto);if(!f.escopo.length)n[2]++;return n}
+function somaParc(){return E.f.parcelas.reduce(function(a,x){return a+cen(x.valor)},0)}
+function desenhaAbas(){var n=faltaAba(),t=['Cliente e Projeto','Fechamento','Escopo e Prazos'];document.getElementById('tabs').innerHTML=t.map(function(x,i){return '<div class="tab'+(i===S.tab?' on':'')+'" onclick="S.tab='+i+';desenhaPainel()">'+x+(n[i]?' <b style="color:'+(i===S.tab?'#FFD75E':'#A3271B')+'">· falta '+n[i]+'</b>':' <b'+(i===S.tab?'':' style="color:#1E5E38"')+'>✓</b>')+'</div>'}).join('')}
+function est(k){return emFalta(k,pega(k))?'border-color:#D9A400;background:#FFF1B8':'border-color:#B8C0CA;background:#FFFBEA'}
+function cx(l,k,o){o=o||{};return '<div class="fld'+(o.s?' s'+o.s:'')+'"><label>'+l+'</label><input data-k="'+k+'" value="'+esc(mostra(k,pega(k)))+'" placeholder="'+esc(o.ph||(o.data?'dd/mm/aaaa':''))+'"'+(o.lista?' list="'+o.lista+'"':'')+(o.trava&&temCt()?' readonly title="Não muda em contrato já gerado"':'')+' style="'+(o.trava&&temCt()?'background:#F3F5F7;border-color:#D5DBE2;color:#4A5565':est(k))+'" onchange="muda(\''+k+'\',this)"></div>'}
+function esco(l,k,ops){var v=pega(k)||'';return '<div class="fld"><label>'+l+'</label><select data-k="'+k+'" style="'+est(k)+'" onchange="muda(\''+k+'\',this)">'+(v?'':'<option value="">escolha</option>')+ops.map(function(o){o=[].concat(o);return '<option value="'+esc(o[0])+'"'+(o[0]===v?' selected':'')+'>'+esc(o[1]||o[0])+'</option>'}).join('')+'</select></div>'}
+function linhaIn(k,ph,w,al){var tr=temCt()&&/\.(pct|valor)$/.test(k);return '<input'+(tr?' readonly title="Não muda em contrato já gerado"':'')+(/\.marco$/.test(k)?' list="dlMarco"':'')+' data-k="'+k+'" value="'+esc(mostra(k,pega(k)))+'" placeholder="'+ph+'" style="width:'+w+';padding:3px 7px;min-height:28px;border:1px solid;border-radius:3px;'+est(k)+(al?';text-align:right':'')+'" onchange="muda(\''+k+'\',this)">'}
+function kpFicha(){return kpi('Proposta',E.f.valorProposta?brl(cen(E.f.valorProposta)/100):'—','de '+esc(E.f.data||'—'))+kpi('Valor fechado',E.f.valor?brl(cen(E.f.valor)/100):'—','')+kpi('Área',(E.f.projeto.area||'—')+' m²','')+kpi('Contrato',esc(E.f.ctNumero||'—'),esc(E.f.ctData||''))}
+function txErro(){return E.erro||(E.f.avisos||[]).join(' ')}
+function paneFicha(){var f=E.f,h='<div class="info" id="prErro" style="font-weight:600;color:#A3271B;background:#FFF6E5;border-color:#E6C27A'+(txErro()?'':';display:none')+'">'+esc(txErro())+'</div><div class="acoes-topo">'+(temCt()?'':'<button class="btn" onclick="maisMaterial()">Juntar Material</button><button class="btn pri" onclick="salvaFicha()">Salvar Proposta</button>')+'<button class="btn" onclick="previaCt()">Prévia do Contrato</button>'+(temCt()?'<button class="btn ok" onclick="geraCt()">Refazer Contrato</button>':f.sit==='aceita'?'<button class="btn ok" onclick="geraCt()">Gerar Contrato</button>':'')+'</div>';
+  if(S.tab===0){
+    h+='<div class="ficha">'+cx('CNPJ ou CPF do contratante','cliente.doc',{trava:1})+cx('Contratante (razão social ou nome)','cliente.nome',{s:2})+cx('Endereço da sede','cliente.end',{s:2})+cx('Bairro','cliente.bairro')+cx('Cidade','cliente.cidade')+cx('UF','cliente.uf')+cx('CEP','cliente.cep')+
+    cx('Quem assina pelo contratante','cliente.rep')+cx('Cargo de quem assina','cliente.cargo',{ph:'ex.: Sócio-administrador',lista:'dlCargo'})+cx('CPF de quem assina','cliente.repCpf')+cx('RG de quem assina','cliente.repRg')+cx('E-mail','cliente.email')+cx('Telefone','cliente.tel')+
+    cx('Projeto','projeto.nome')+cx('Local da obra','projeto.end')+cx('Bairro da obra','projeto.bairro')+cx('Cidade da obra','projeto.cidade')+cx('UF da obra','projeto.uf')+cx('Área (m²)','projeto.area')+'</div>'}
+  else if(S.tab===1){
+    h+='<div class="ficha">'+esco('Situação da proposta','sit',[['rascunho','Rascunho'],['enviada','Enviada (sem resposta)'],['aceita','Aceita (fechada)']])+cx('Valor fechado (R$)','valor',{trava:1})+esco('Captação','capt',CAPTS)+cx('Número do contrato','ctNumero',{trava:1})+cx('Data do contrato','ctData',{data:1})+'<div class="fld"><label>Valor da proposta</label><div class="v sis" id="prDif">'+txDif()+'</div></div>'+cx('Quem assina pela FG','fgNome',{lista:'dlFg',ph:'escolha ou digite'})+cx('CREA de quem assina','fgCrea')+cx('Como o cliente aceitou','aceite',{ph:'ex.: WhatsApp 21/12/2026'})+'</div>'+
+    '<div class="secthead"><b>Pagamento fechado</b><span style="font-size:12px" id="prSoma">'+txSoma()+'</span><span class="sp"></span><button class="btn" onclick="maisParc()"'+(temCt()?' disabled':'')+'>+ Parcela</button></div>'+
+    '<div class="tablewrap" id="tw0" style="flex:1"><table><thead><tr><th style="width:52px">Nº</th><th style="width:84px">%</th><th style="width:140px">Valor (R$)</th><th>Quando se paga (sai no contrato)</th><th style="width:150px" title="Só para a previsão de recebimento e a lista Emitir NF. Não sai no contrato.">Previsão (interna)</th><th style="width:44px"></th></tr></thead><tbody>'+f.parcelas.map(function(p,i){return '<tr><td>'+('0'+(i+1)).slice(-2)+'</td><td>'+linhaIn('parcelas.'+i+'.pct','%','100%',1)+'</td><td>'+linhaIn('parcelas.'+i+'.valor','0,00','100%',1)+'</td><td>'+linhaIn('parcelas.'+i+'.marco','ex.: Na contratação','100%')+'</td><td>'+linhaIn('parcelas.'+i+'.prev','dd/mm/aaaa','100%')+'</td><td><button class="mini" title="Tirar esta parcela"'+(temCt()?' disabled':'')+' onclick="menosParc('+i+')">×</button></td></tr>'}).join('')+'</tbody></table></div>'}
+  else{var ta=function(l,k){return '<div class="fld"><label>'+l+' — um item por linha</label><textarea data-k="'+k+'" style="height:clamp(84px,calc(100vh - 545px),200px);font-size:12px;resize:none;padding:6px 8px;border:1px solid #B8C0CA;border-radius:3px;background:'+(k==='escopo'&&!f.escopo.length?'#FFF1B8':'#FFFBEA')+';line-height:1.45" onchange="mudaLista(\''+k+'\',this)">'+esc(f[k].join('\n'))+'</textarea></div>'};
+    h+='<div class="ficha">'+cx('Objeto','objeto',{s:2})+cx('Tipo de serviço','tipo')+'</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 18px">'+ta('Escopo incluído','escopo')+ta('Itens não incluídos','fora')+'</div><div class="secthead"><b>Etapas e prazos</b><span class="sp"></span><button class="btn" onclick="maisEtapa()">+ Etapa</button></div>'+
+    '<div class="tablewrap" style="flex:1"><table><tbody>'+f.etapas.map(function(e,i){return '<tr><td style="width:40px">'+('0'+(i+1)).slice(-2)+'</td><td style="width:36%">'+linhaIn('etapas.'+i+'.etapa','Etapa','100%')+'</td><td style="white-space:normal">'+prazoIn(i)+'</td><td style="width:44px"><button class="mini" title="Tirar esta etapa" onclick="menosEtapa('+i+')">×</button></td></tr>'}).join('')+'</tbody></table></div>'}
+  return h}
+function temCt(){var p=E&&E.f.id&&pById(E.f.id);return !!(p&&p.ct)}
+/* dados digitados não se perdem num clique só */
+function podeSair(){if(!E.mexeu&&!E.b64||E.sair&&Date.now()-E.sair<6000)return true;E.sair=Date.now();toast('Ainda não foi salvo. Clique de novo para sair sem salvar.');return false}
+function cancelaFicha(){largaFicha();S.hist=[];S.sel={t:'propostas'};S.tab=0;desenha();toast('Nada foi gravado.')}
+function salvaFicha(depois){ocupa('Salvando a proposta…');google.script.run.withSuccessHandler(function(r){ocupa('');recebe(r.dados);var p=pById(r.id),f=JSON.parse(p.fichaPr);f.id=r.id;
+    if(depois){E={f:f,nome:'',b64:'',ex:[]};depois();return}
+    if(f.sit==='aceita'){E={f:f,nome:'',b64:'',ex:[]};desenha();toast('Proposta '+r.id+' salva ✓ — falta gerar o contrato')}else{largaFicha();S.sel={t:'prop',id:r.id};S.tab=0;desenha();toast('Proposta '+r.id+' salva ✓')}}).withFailureHandler(function(e){ocupa('');avisa('Não salvou',e)}).prSalvar(E.f,E.nome,E.b64,E.ex||[])}
+function previaCt(){var w=window.open('','_blank');if(w)w.document.write('<p style="font:18px Segoe UI,Arial;padding:40px;color:#1F3B5C">Montando a prévia…</p>');google.script.run.withSuccessHandler(function(r){var s=atob(r.b64),b=new Uint8Array(s.length);for(var i=0;i<s.length;i++)b[i]=s.charCodeAt(i);var u=URL.createObjectURL(new Blob([b],{type:'application/pdf'}));if(w)w.location.href=u;else{var a=document.createElement('a');a.href=u;a.download='Previa do contrato.pdf';a.click()}toast(r.faltas.length?'Prévia pronta. Em amarelo, o que falta.':'Prévia pronta ✓')}).withFailureHandler(function(e){if(w)w.close();avisa('Não montou a prévia',e)}).prPreviaContrato(E.f)}
+/* Gerar = salvar a ficha como está e gerar por ela (o que está na tela é o que vale) */
+function geraCt(){var n=faltaAba(),k=n[0]?0:n[1]?1:n[2]?2:-1;if(k>=0){E.erro='Ainda falta preencher o que está em amarelo.';S.tab=k;desenhaPainel();return}
+  if(temCt()){ocupa('Refazendo o contrato…');google.script.run.withSuccessHandler(function(r){ocupa('');recebe(r.dados);largaFicha();S.sel={t:'ct',id:r.ct};S.tab=0;desenha();toast('Contrato refeito ✓ (rev '+r.rev+') — clique em Ver Contrato')}).withFailureHandler(function(e){ocupa('');avisa('Não refez',e)}).prCorrigirContrato(E.f.id,E.f);return}
+  salvaFicha(function(){ocupa('Gerando o contrato…');google.script.run.withSuccessHandler(function(r){ocupa('');recebe(r.dados);largaFicha();S.sel={t:'ct',id:r.ct};S.tab=0;S.ab.ct=1;desenha();toast('Contrato gerado ✓ — clique em Ver Contrato')}).withFailureHandler(function(e){ocupa('');avisa('Não gerou',e)}).prGerarContrato(E.f.id,E.f)})}
 function abrirModal(t,b,bt){document.getElementById('mt').textContent=t;document.getElementById('mbody').innerHTML=b;document.getElementById('mfoot').innerHTML=bt.map(function(x){return '<button class="btn '+x[2]+'" onclick="'+x[1]+'">'+x[0]+'</button>'}).join('');document.getElementById('modal').classList.add('on')}
 function fecharModal(){document.getElementById('modal').classList.remove('on')}
 document.addEventListener('keydown',function(e){if(e.key==='Escape')fecharModal()});
