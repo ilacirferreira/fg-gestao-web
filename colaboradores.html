@@ -215,7 +215,7 @@ body .pgline .mini{width:24px;height:22px;min-width:24px;min-height:22px;border-
 .toolbar .pgtb .pgline,.toolbar .pgtb .pgbar{display:flex!important;align-items:center;gap:6px;padding:0!important;margin:0!important;border:0!important;background:none!important;font-size:12.5px}
 #pane .pgmov,#pane .pgline,#pane .pgbar{display:none!important}
 /* 05/11 12:30 — aba e botão da tela atual com cor (Ilacir) */
-.tab.on{background:#DCEAFB!important;color:#163F75!important;border-color:#1F5FAD!important;border-top:3px solid #1F5FAD!important}
+.tab.on{background:#1F5FAD!important;color:#fff!important;border-color:#1F5FAD!important;font-weight:600}
 .toolbar .tb.atual{background:#DCEAFB!important;color:#163F75!important;border:2px solid #1F5FAD!important;font-weight:700!important}
 /* 05/11 12:37 — formulário sem cara de pop-up: título claro, sem ×, fecha ao trocar de tela (Ilacir) */
 .dlg>.modal .mtitle,.modal .mtitle{background:#E6EEF8!important;color:#163F75!important;border-bottom:2px solid #1F5FAD;border-radius:6px 6px 0 0}
@@ -503,7 +503,8 @@ function recPdf(ano){var R=recD(),cs=recComps(ano),fs=R.fotos.filter(function(f)
   var h='<html><head><title>Recibos '+esc(R.nome)+' '+ano+'</title><style>body{font-family:Arial,sans-serif;font-size:12px;margin:18px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:4px 6px}th{background:#eee}.r{text-align:right}.pg{page-break-before:always;text-align:center}.pg img{max-width:100%;max-height:92vh}h1{font-size:18px}</style></head><body>'+
     '<h1>FG Engenharia — Recibos de pagamento assinados — '+esc(R.nome)+' — '+ano+'</h1><p>Gerado em '+new Date().toLocaleString('pt-BR')+'</p><table><tr><th>Salário de</th><th>Holerite</th><th>VR</th><th>VT</th><th>Folha</th><th class="r">Adiant.</th><th class="r">PIX no BB</th><th>Situação</th></tr>'+
     cs.map(function(c){var k=R.comps[c]||{},s=recSit(c),t=function(x){var L=recDocs(c).filter(function(d){return d.tipo===x});return !L.length?'falta':L.some(function(d){return d.foto})?'foto':'papel'};
-      return '<tr><td>'+recNome(c)+'</td><td>'+t('Holerite')+'</td><td>'+t('VR')+'</td><td>'+t('VT')+'</td><td>'+t('Folha de resumo')+(k.folha!=null?' '+num(k.folha):'')+'</td><td class="r">'+(k.adi!=null?num(k.adi):'—')+'</td><td class="r">'+num(s.px)+'</td><td>'+s.t+(k.obs?' — '+esc(k.obs):'')+'</td></tr>'}).join('')+'</table><div id="fotos"></div></body></html>';
+      return '<tr><td>'+recNome(c)+'</td><td>'+t('Holerite')+'</td><td>'+t('VR')+'</td><td>'+t('VT')+'</td><td>'+t('Folha de resumo')+(k.folha!=null?' '+num(k.folha):'')+'</td><td class="r">'+(k.adi!=null?num(k.adi):'—')+'</td><td class="r">'+num(s.px)+'</td><td>'+s.t+(k.obs?' — '+esc(k.obs):'')+'</td></tr>'}).join('')+'</table><div id="fotos"></div><script>/*TITULO_CORTADO_OK*/document.addEventListener('mouseover',function(e){var t=e.target;for(var i=0;i<3&&t&&t.nodeType===1&&t!==document.body;i++,t=t.parentElement){if(t.scrollWidth>t.clientWidth+1&&getComputedStyle(t).textOverflow==='ellipsis'){if(!t.getAttribute('title'))t.setAttribute('title',(t.innerText||t.textContent||'').trim());return}}},true);</script>
+</body></html>';
   w.document.write(h);w.document.close();if(!fs.length){w.document.getElementById('fotos').innerHTML='<p><b>Nenhuma foto anexada ainda neste ano.</b></p>';return}
   var ids=fs.map(function(f){return f.fileId}),i=0;toast('Montando o PDF com '+ids.length+' foto(s)…');
   (function lote(){if(i>=ids.length){toast('Pronto — use Imprimir › Salvar como PDF');setTimeout(function(){w.print()},600);return}var pd=ids.slice(i,i+6);i+=6;
