@@ -478,8 +478,8 @@ window.addEventListener('message',function(ev){var m=ev.data||{};if(m.fonte!=='f
 
 /* ---------- painel direito ---------- */
 function abasDe(){
-  return S.sel.t==='obra'?[['obra','Projeto'],['cliente','Cliente'],['contrato','Contrato'],['financeiro','Parcelas e Recebimentos'],['notas','Notas Fiscais'],['contatos','Contatos do Financeiro'],['documentos','Documentos'],['emails','E-mails'],['tickets','Tickets'],['historico','Histórico'],['arquivo','Arquivo']]
-                         :[['cliente','Cliente'],['obras','Projetos'],['financeiro','Parcelas e Recebimentos'],['notas','Notas Fiscais'],['contatos','Contatos do Financeiro'],['documentos','Documentos'],['emails','E-mails'],['historico','Histórico'],['arquivo','Arquivo']];
+  return S.sel.t==='obra'?[['obra','Projeto'],['cliente','Cliente'],['contrato','Contrato'],['financeiro','Parcelas e Recebimentos'],['notas','Notas Fiscais'],['contatos','Contatos'],['documentos','Documentos'],['emails','E-mails'],['tickets','Tickets'],['historico','Histórico'],['arquivo','Arquivo']]
+                         :[['cliente','Cliente'],['obras','Projetos'],['financeiro','Parcelas e Recebimentos'],['notas','Notas Fiscais'],['contatos','Contatos'],['documentos','Documentos'],['emails','E-mails'],['historico','Histórico'],['arquivo','Arquivo']];
 }
 function desenhaPainel(){
   var c=CL[S.sel.cl],o=S.sel.t==='obra'?OB[S.sel.id]:null;
@@ -646,28 +646,39 @@ function emitirNF(){
 function emitirP(i){var x=(window.EMI_||[])[i];if(!x)return;FG_ir('notas','&emitirOb='+encodeURIComponent(x.o.id)+'&emitirParc='+encodeURIComponent(x.p.desc))}
 function emitirParcela(){var o=OB[S.sel.id],el=document.getElementById('emParc');if(!o||!el)return;fecharModal();FG_ir('notas','&emitirOb='+encodeURIComponent(o.id)+'&emitirParc='+encodeURIComponent(el.value))}
 function paneContatos(c,o){
-  var ls=(D.contatos||[]).filter(function(x){return x.cl===c.id||(o&&x.ob===o.id)});
-  var h='<div class="secthead"><b>Contatos do financeiro '+(o?'do projeto e ':'')+'do cliente</b><span class="sp"></span><button class="btn pri" onclick="novoContato()">Novo Contato do Financeiro</button></div>';
-  if(!ls.length)return h+'<div class="info">Nenhum contato do financeiro cadastrado. Cadastre quem recebe a NF e a cobrança (nome, e-mail, telefone).</div>';
-  return h+'<div class="tablewrap" id="tw"><table><thead><tr><th>Nome</th><th>Papel</th><th>E-mail</th><th>Telefone</th><th>Recebe NF</th></tr></thead><tbody>'+ls.map(function(x){return '<tr><td><b>'+esc(x.nome)+'</b></td><td>'+esc(x.papel)+'</td><td>'+esc(x.email)+'</td><td>'+esc(x.tel||'—')+'</td><td style="cursor:pointer" title="Clique para trocar" onclick="cfNF(\''+esc(x.id)+'\')">'+(x.nf==='sim'?'<span class="tag t-ok">sim</span>':'<span class="tag t-gray">não</span>')+' <span style="color:#5A6B7F;font-size:11px">trocar</span></td></tr>'}).join('')+'</tbody></table></div>'+
-   '<div class="info">Na emissão da NF estes e-mails aparecem marcados; você ainda pode acrescentar outros na hora.</div>';
+  /* Ilacir 22/12: a aba vale para todos os contatos da construtora (financeiro, diretoria, arquitetura, obra, compras…) */
+  var ls=(D.contatos||[]).filter(function(x){return x.cl===c.id||(o?x.ob===o.id:(OB[x.ob]&&(OB[x.ob].cls||[]).indexOf(c.id)>=0))});
+  var h='<div class="secthead"><b>Contatos '+(o?'do projeto e ':'')+'do cliente</b><span class="sp"></span><button class="btn pri" onclick="novoContato()">Novo Contato</button></div>';
+  if(!ls.length)return h+'<div class="info">Nenhum contato cadastrado. Cadastre quem fala pela construtora: financeiro (NF e cobrança), diretoria, arquitetura, obra, compras…</div>';
+  return h+'<div class="tablewrap" id="tw"><table><thead><tr><th>Nome</th><th>Papel</th><th>E-mail</th><th>Telefone</th><th>Vale para</th><th>Recebe NF</th><th>Observação</th></tr></thead><tbody>'+ls.map(function(x){return '<tr><td><b>'+esc(x.nome)+'</b></td><td>'+esc(x.papel)+'</td><td>'+esc(x.email)+'</td><td>'+esc(x.tel||'—')+'</td><td class="mh">'+(x.ob?esc(x.ob+(OB[x.ob]?' · '+OB[x.ob].nome:'')):'todo o cliente')+'</td><td style="cursor:pointer" title="Clique para trocar" onclick="cfNF(\''+esc(x.id)+'\')">'+(x.nf==='sim'?'<span class="tag t-ok">sim</span>':'<span class="tag t-gray">não</span>')+' <span style="color:#5A6B7F;font-size:11px">trocar</span></td><td class="w mh">'+esc(x.obs||'')+'</td></tr>'}).join('')+'</tbody></table></div>'+
+   '<div class="info">Quem tem "Recebe NF = sim" aparece marcado na emissão da NF. A Caixa de Entrada usa esta lista para reconhecer quem mandou cada e-mail.</div>';
 }
 function cfNF(id){pedePin(function(){var x=(D.contatos||[]).filter(function(c){return c.id===id})[0];if(!x)return;var nv=x.nf==='sim'?'não':'sim';google.script.run.withSuccessHandler(function(){x.nf=nv;desenha();toast('Recebe NF: '+nv+' ✓')}).withFailureHandler(function(e){toast('Não gravou: '+(e.message||e))}).pgSalvar('ContatosFinanceiro',id,{nf:nv})})}
-function novoContato(){pedePin(function(){var c=CL[S.sel.cl],o=S.sel.t==='obra'?OB[S.sel.id]:null;
-  document.getElementById('mt').textContent='Novo Contato do Financeiro';
-  document.getElementById('mbody').innerHTML='<div class="mgrid"><div class="fld"><label>Nome</label><input id="ncN"></div><div class="fld"><label>Papel</label><select id="ncP"><option>Financeiro (NF e cobrança)</option><option>Contas a pagar</option><option>Fiscal do cliente</option><option>Engenheiro / coordenador</option></select></div><div class="fld"><label>E-mail</label><input id="ncE"></div><div class="fld"><label>Telefone</label><input id="ncT"></div><div class="fld"><label>Recebe a NF</label><select id="ncF"><option value="sim">Sim</option><option value="não">Não</option></select></div><div class="fld"><label>Vale para</label><select id="ncV"><option value="cl">Todo o cliente</option>'+(o?'<option value="ob">Só este projeto</option>':'')+'</select></div></div>';
-  document.getElementById('mfoot').innerHTML='<button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" id="ncOk">Salvar</button>';abrirModal();
-  document.getElementById('ncOk').onclick=function(){var g=function(i){return document.getElementById(i).value.trim()};if(!g('ncN')||!/@/.test(g('ncE'))){toast('Preencha nome e e-mail.');return}
-    var x={id:'CF'+Date.now(),cl:g('ncV')==='ob'?'':c.id,ob:g('ncV')==='ob'?o.id:'',nome:g('ncN'),papel:g('ncP'),email:g('ncE'),tel:g('ncT'),nf:g('ncF')};
-    google.script.run.withSuccessHandler(function(){D.contatos=(D.contatos||[]).concat([x]);fecharModal();desenha();toast('Contato salvo ✓')}).withFailureHandler(function(e){toast('Não gravou: '+(e.message||e))}).pgInserir('ContatosFinanceiro',x)}})}
+var NC_={};
+function novoContato(){pedePin(function(){var c=CL[S.sel.cl],o=S.sel.t==='obra'?OB[S.sel.id]:null;NC_={c:c,o:o};
+  document.getElementById('mt').textContent='Novo Contato';
+  var pap=['Financeiro (NF e cobrança)','Contas a pagar','Fiscal do cliente','Diretoria','Engenheiro / coordenador','Arquitetura / Projetos','Obra (engenheiro residente / mestre)','Compras','Outro'];
+  var obs=o?[o]:obrasDe(c.id);
+  document.getElementById('mbody').innerHTML='<div class="mgrid"><div class="fld"><label>Nome</label><input id="ncN"></div><div class="fld"><label>Papel</label><select id="ncP" onchange="document.getElementById(\'ncF\').value=this.selectedIndex===0?\'sim\':\'não\'">'+pap.map(function(p){return '<option>'+p+'</option>'}).join('')+'</select></div><div class="fld"><label>E-mail</label><input id="ncE"></div><div class="fld"><label>Telefone</label><input id="ncT"></div><div class="fld"><label>Recebe a NF</label><select id="ncF"><option value="sim">Sim</option><option value="não">Não</option></select></div><div class="fld"><label>Vale para</label><select id="ncV"><option value="">Todo o cliente</option>'+obs.map(function(x){return '<option value="'+esc(x.id)+'"'+(o&&x.id===o.id?' selected':'')+'>Só '+esc(x.id+' · '+x.nome)+'</option>'}).join('')+'</select></div><div class="fld s2"><label>Observação</label><input id="ncO" placeholder="ex.: coordena a compatibilização; só por WhatsApp; assina as medições"></div></div>';
+  document.getElementById('mfoot').innerHTML='<button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="ncSalvar()">Salvar</button>';abrirModal()})}
+function ncSalvar(){var g=function(i){var e=document.getElementById(i);return e?e.value.trim():''},c=NC_.c;if(!c)return;
+  if(!g('ncN')||!/@/.test(g('ncE'))){toast('Preencha nome e e-mail.');return}
+  var x={id:'CF'+Date.now(),cl:g('ncV')?'':c.id,ob:g('ncV'),nome:g('ncN'),papel:g('ncP'),email:g('ncE'),tel:g('ncT'),nf:g('ncF'),obs:g('ncO')};
+  google.script.run.withSuccessHandler(function(){D.contatos=(D.contatos||[]).concat([x]);fecharModal();desenha();toast('Contato salvo ✓')}).withFailureHandler(function(e){toast('Não gravou: '+(e.message||e))}).pgInserir('ContatosFinanceiro',x)}
 /* 5 — cadastro protegido: editar pede o PIN de edição (definido pelo Ilacir na primeira vez) */
 var PIN_OK=0;
 function pedePin(depois){if(PIN_OK&&Date.now()-PIN_OK<10*60*1000)return depois();
   document.getElementById('mt').textContent='Cadastro Protegido';
   document.getElementById('mbody').innerHTML='<div class="info">Para alterar um cadastro já salvo, confirme que é você com o seu PIN de edição (na primeira vez, o PIN digitado passa a ser o seu). Fica liberado por 10 minutos.</div><div class="mgrid"><div class="fld"><label>PIN de edição</label><input id="pinV" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password" name="fg-pin-edicao" data-lpignore="true" data-1p-ignore="true"></div></div>';
-  document.getElementById('mfoot').innerHTML='<button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" id="pinOk">Confirmar</button>';abrirModal();setTimeout(function(){document.getElementById('pinV').focus()},50);
-  document.getElementById('pinOk').onclick=function(){var v=document.getElementById('pinV').value;if(!/^\d{4,8}$/.test(v)){toast('PIN de 4 a 8 números.');return}
-    google.script.run.withSuccessHandler(function(r){if(r==='ok'||r==='criado'){PIN_OK=Date.now();fecharModal();if(r==='criado')toast('PIN criado ✓');depois()}else toast('PIN errado.')}).withFailureHandler(function(e){toast(e.message||e)}).pgPin(v)}}
+  /* 22/12: o botão vai para a barra de cima (cópia do HTML) — por isso o clique fica no atributo onclick, não numa propriedade que se perde na cópia */
+  PIN_DEPOIS=depois;
+  document.getElementById('mfoot').innerHTML='<button class="btn" onclick="fecharModal()">Cancelar</button><button class="btn pri" onclick="pinConfirmar()">Confirmar</button>';abrirModal();
+  setTimeout(function(){var i=document.getElementById('pinV');if(i){i.value='';i.focus();i.onkeydown=function(ev){if(ev.key==='Enter')pinConfirmar()}}},60)}
+var PIN_DEPOIS=null;
+function pinConfirmar(){var i=document.getElementById('pinV'),v=i?String(i.value).trim():'';
+  if(!/^\d{4,8}$/.test(v)){toast('O PIN é só de números, de 4 a 8 dígitos.');if(i){i.value='';i.focus()}return}
+  toast('Conferindo o PIN…');
+  google.script.run.withSuccessHandler(function(r){if(r==='ok'||r==='criado'){PIN_OK=Date.now();fecharModal();toast(r==='criado'?'PIN criado ✓':'PIN conferido ✓');if(PIN_DEPOIS)PIN_DEPOIS()}else{toast('PIN errado.');if(i){i.value='';i.focus()}}}).withFailureHandler(function(e){toast(e.message||e)}).pgPin(v)}
 /* Ilacir 10/11 (item 10): todos os e-mails da FG ligados à obra (ou às obras do cliente), por data */
 function paneEmails(c,o){
   var aba=o?'Obras':'Clientes',id=o?o.id:c.id;
