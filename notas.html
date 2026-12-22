@@ -215,7 +215,7 @@ body .pgline .mini{width:24px;height:22px;min-width:24px;min-height:22px;border-
 .toolbar .pgtb .pgline,.toolbar .pgtb .pgbar{display:flex!important;align-items:center;gap:6px;padding:0!important;margin:0!important;border:0!important;background:none!important;font-size:12.5px}
 #pane .pgmov,#pane .pgline,#pane .pgbar{display:none!important}
 /* 05/11 12:30 — aba e botão da tela atual com cor (Ilacir) */
-.tab.on{background:#DCEAFB!important;color:#163F75!important;border-color:#1F5FAD!important;border-top:3px solid #1F5FAD!important}
+.tab.on{background:#1F5FAD!important;color:#fff!important;border-color:#1F5FAD!important;font-weight:600}
 .toolbar .tb.atual{background:#DCEAFB!important;color:#163F75!important;border:2px solid #1F5FAD!important;font-weight:700!important}
 /* 05/11 12:37 — formulário sem cara de pop-up: título claro, sem ×, fecha ao trocar de tela (Ilacir) */
 .dlg>.modal .mtitle,.modal .mtitle{background:#E6EEF8!important;color:#163F75!important;border-bottom:2px solid #1F5FAD;border-radius:6px 6px 0 0}
@@ -289,7 +289,9 @@ table.cf td:first-child{color:#5A6676;white-space:nowrap;width:1%}
 .tot small{display:block;color:#5A6676;font-size:13px}.tot b{font-size:20px}
 .cr{color:#1E6B3E}.db{color:#9B1C1C}
 .lst{display:flex;flex-direction:column;gap:6px}
-.rola{flex:1;min-height:0;overflow:auto;padding-right:4px}.cmp{gap:3px}.cmp .it{padding:3px 12px;font-size:15px}.cmp h3{margin:10px 4px 4px}
+.rola{flex:1;min-height:0;overflow:auto;padding-right:4px}.cmp{gap:3px}.cmp .it{padding:3px 12px;font-size:15px}
+/* 22/12 (Ilacir: "organizar estas colunas"): colunas de largura fixa, iguais em todas as linhas; valor alinhado à direita */
+.cmp .it{grid-template-columns:minmax(0,2fr) minmax(0,1.6fr) minmax(0,2fr) 96px 130px}.cmp .it>b:last-child{text-align:right}.cmp h3{margin:10px 4px 4px}
 .it{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) minmax(0,2fr) auto auto;gap:12px;align-items:center;border:1px solid #D5DBE2;border-radius:8px;padding:8px 14px;font-size:16px;cursor:pointer}
 .it:hover{background:#F3F7FC;border-color:#1F3B5C}
 .it>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -467,7 +469,7 @@ PAINEIS.emitir=function(){var pe=D.emitir||[];
   return '<div class="painel"><div class="ph"><h2>Emitir NF — escolha a parcela</h2><span class="sp"></span><button class="pb az" onclick="avulsa()">Nota Avulsa (sem parcela)</button><button class="pb cz" onclick="abrir(\'lista\')">Voltar</button></div><div class="rola">'+
   (pe.length?'<div class="lst cmp">'+pe.map(function(e,i){return '<div class="it" onclick="daParcela('+i+')"><span class="pj">'+esc(e.obn)+'</span><span>'+esc(e.desc)+'</span><span>'+esc(nome(e.cln))+'</span><span>'+esc(e.venc||'')+'</span><b>'+brl(e.bruto)+'</b></div>'}).join('')+'</div>':'<div class="msg">Nenhuma parcela para emitir. Use "Nota Avulsa".</div>')+
   /* Ilacir 21/12: as próximas previstas de cada obra, em amarelo (pode adiantar a nota clicando) */
-  ((D.previstas||[]).length?'<div class="lst cmp" style="margin-top:3px">'+D.previstas.map(function(e,i){return '<div class="it" style="background:#FFF8DC" onclick="daPrevista('+i+')"><span class="pj">'+esc(e.obn)+'</span><span>'+esc(e.desc)+'</span><span>'+esc(nome(e.cln))+'</span><span><b style="background:#FFE680;padding:1px 6px;border-radius:4px">'+esc(e.venc||'')+'</b></span><b>'+brl(e.bruto)+'</b></div>'}).join('')+'</div>':'')+'</div></div>'};
+  ((D.previstas||[]).length?'<div class="lst cmp" style="margin-top:3px">'+D.previstas.map(function(e,i){return '<div class="it" style="background:#FFFDF4" onclick="daPrevista('+i+')"><span class="pj">'+esc(e.obn)+'</span><span>'+esc(e.desc)+'</span><span>'+esc(nome(e.cln))+'</span><span><b style="background:#FFF3C4;color:#6B5200;font-weight:600;padding:1px 6px;border-radius:4px">'+esc(e.venc||'')+'</b></span><b>'+brl(e.bruto)+'</b></div>'}).join('')+'</div>':'')+'</div></div>'};
 function daPrevista(i){var e=D.previstas[i];if(!e)return;toast('Preparando a parcela…');
   google.script.run.withSuccessHandler(function(x){if(!x){toast('Não achei essa parcela em aberto.');return}D.emitir=(D.emitir||[]).concat([x]);daParcela(D.emitir.length-1)}).withFailureHandler(function(er){toast(er.message||er)}).nfPeGarantir(e.ob,e.desc)}
 function daParcela(i){var e=D.emitir[i];S.f={parc:e.id,parcDesc:e.desc,cl:e.cl,ob:e.ob,obn:e.obn,nome:nome(e.cln),doc:e.doc,cep:e.cep,lg:e.lg,nu:e.nu,co:e.co,ba:e.ba,ci:e.ci,uf:e.uf,ibge:'',valor:num(e.bruto),
@@ -586,7 +588,8 @@ function issLimpo(html){var d=new DOMParser().parseFromString(html,'text/html');
   [].forEach.call(d.querySelectorAll('a'),function(a){if(/btn|imprimir|e-?mail|fechar|enviar/i.test(a.id+' '+a.textContent))a.remove()});
   var c=d.querySelector('.danfse-container');
   if(!c){var st=[].map.call(d.querySelectorAll('style'),function(s){return s.textContent}).join('\n');
-    return '<html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;margin:0}'+st+'</style></head><body>'+d.body.innerHTML+'</body></html>'}
+    return '<html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;margin:0}'+st+'</style></head><body>'+d.body.innerHTML+'<script>/*TITULO_CORTADO_OK*/document.addEventListener('mouseover',function(e){var t=e.target;for(var i=0;i<3&&t&&t.nodeType===1&&t!==document.body;i++,t=t.parentElement){if(t.scrollWidth>t.clientWidth+1&&getComputedStyle(t).textOverflow==='ellipsis'){if(!t.getAttribute('title'))t.setAttribute('title',(t.innerText||t.textContent||'').trim());return}}},true);</script>
+</body></html>'}
   var col='<colgroup>'+new Array(13).join('<col style="width:8.33%">')+'</colgroup>',H='',hd=c.querySelector('header');
   if(hd){var lg=hd.querySelector('img'),inf=[].map.call(hd.querySelectorAll('.info-right-box p'),function(p){return esc(issTxt(p))}).join('<br>');
     H+='<tr><td colspan="3" class="so">'+(lg?'<img src="'+lg.getAttribute('src')+'" style="height:42px">':'')+'</td><td colspan="6" class="so" style="text-align:center"><div style="font-size:15px;font-weight:bold">'+esc(issTxt(hd.querySelector('h1')))+'</div><div>'+esc(issTxt(hd.querySelector('h2')))+'</div></td><td colspan="3" class="so" style="font-size:9px">'+inf+'</td></tr>'}
