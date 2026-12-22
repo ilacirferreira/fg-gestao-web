@@ -380,7 +380,10 @@ function revAceita(p){if(p.sit!=='aceita'||!p.fichaPr)return;var f;try{f=JSON.pa
   if(f.origem==='gestao'&&Number(f.valor)===Number(f.valorProposta)&&g(f.parcelas)===g(f.pagProposta))return;
   if(f.origem!=='gestao')p.rev=[{r:'R00',data:f.data,valor:Number(f.valorProposta)||0,arq:p.arq,obs:'Inicial, só arquivo'}];
   var n=p.rev.length;p.rev.push({r:'R'+('0'+n).slice(-2),data:f.ctData||p.data,valor:p.valor,ac:p.id,obs:'Aceita — é a que vale'})}
-function prepara(){PROPOSTAS.forEach(function(p){var v=new Date(dt(p.data).getTime()+(Number(p.validadeDias)||30)*864e5);p.val=('0'+v.getDate()).slice(-2)+'/'+('0'+(v.getMonth()+1)).slice(-2)+'/'+v.getFullYear();if(p.sit==='enviada'&&v<HOJE)p.sit='semresp';var rv=null;try{rv=JSON.parse(p.revsPr||'null')}catch(e){}p.rev=rv&&rv.length?rv:[{r:'R00',data:p.data,valor:p.valor,obs:'Emitida'+(p.orig?' ('+p.orig+')':'')}];revAceita(p)})}
+/* Em andamento primeiro, o mais novo no alto (Ilacir 22/12 19:08: "CADE O CONTRATO" — o novo caía na 2ª página, atrás dos quitados) */
+function ordenaCt(){var g={andamento:0,permuta:1,quitado:2,encerrado:3},q=function(c){var m=/^(\d{2})\/(\d{2})\/(\d{4}) ?(.*)$/.exec(String(c.criadoEm||''));return m?m[3]+m[2]+m[1]+m[4]:String(c.criadoEm||'')},i=new Map();CONTRATOS.forEach(function(c,k){i.set(c,k)});
+  CONTRATOS.sort(function(a,b){var x=(g[a.sit]==null?9:g[a.sit])-(g[b.sit]==null?9:g[b.sit]),u=q(a),v=q(b);return x||(u<v?1:u>v?-1:0)||i.get(a)-i.get(b)})}
+function prepara(){ordenaCt();PROPOSTAS.forEach(function(p){var v=new Date(dt(p.data).getTime()+(Number(p.validadeDias)||30)*864e5);p.val=('0'+v.getDate()).slice(-2)+'/'+('0'+(v.getMonth()+1)).slice(-2)+'/'+v.getFullYear();if(p.sit==='enviada'&&v<HOJE)p.sit='semresp';var rv=null;try{rv=JSON.parse(p.revsPr||'null')}catch(e){}p.rev=rv&&rv.length?rv:[{r:'R00',data:p.data,valor:p.valor,obs:'Emitida'+(p.orig?' ('+p.orig+')':'')}];revAceita(p)})}
 prepara();
 var FGASS={'Eng. Ilacir Ferreira':'6165/D-DF','Thiago Araujo Macedo':'24.571/D-DF'};   /* quem assina pela FG: escolher o nome já põe o CREA */
 var E=null;   /* ficha da proposta aberta (Entregar Proposta / Gerar Contrato) */
@@ -692,6 +695,8 @@ d.addEventListener('mousedown',function(e){arr=true;d.classList.add('arr');docum
 window.addEventListener('mousemove',function(e){if(!arr)return;aplica(e.clientX-b.getBoundingClientRect().left-4)});
 window.addEventListener('mouseup',function(){if(!arr)return;arr=false;d.classList.remove('arr');document.body.style.userSelect='';try{localStorage.setItem('fgArvoreLarg',parseInt(getComputedStyle(b).getPropertyValue('--larg'))||350)}catch(e){}desenhaPainel()});
 d.addEventListener('dblclick',function(){b.style.removeProperty('--larg');try{localStorage.removeItem('fgArvoreLarg')}catch(e){}desenhaPainel()});})();
+/* vindo de Clientes e Projetos › Abrir Contrato: ?ct=CT-004-2026 */
+(function(){try{var id=new URLSearchParams(location.search).get('ct');if(id&&cById(id))S.sel={t:'ct',id:id}}catch(e){}})();
 desenha();
 
 /* PRÉVIA 05/11 — sem botão gigante: as ações do formulário sobem para a linha de botões de cima (Ilacir 00:46) */
