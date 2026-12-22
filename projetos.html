@@ -339,7 +339,7 @@ function corCliente(c){
   return '#9AA5B2';
 }
 var SITTAG={'baixada':['t-gray','Não recebida'],'paga':['t-ok','Paga'],'faturada':['t-gray','NF emitida'],'a vencer':['t-info','A vencer'],'a conferir':['t-warn','A conferir'],'permuta':['t-perm','Permuta'],'cancelada':['t-gray','NF cancelada']};
-var OBTAG={'em andamento':['t-info','Em andamento'],'contratada':['t-info','Em andamento (início 2027)'],'concluída':['t-ok','Concluído'],'a conferir':['t-warn','Em andamento · a conferir'],'cancelada':['t-bad','Cancelado']};
+var AGUARDA='aguardando 1º pagamento',OBTAG={'aguardando 1º pagamento':['t-warn','Aguardando 1º pagamento'],'em andamento':['t-info','Em andamento'],'contratada':['t-info','Em andamento (início 2027)'],'concluída':['t-ok','Concluído'],'a conferir':['t-warn','Em andamento · a conferir'],'cancelada':['t-bad','Cancelado']};
 
 /* ---------- ícones ---------- */
 var IC={
@@ -488,7 +488,7 @@ function seleciona(a){
 }
 /* Ilacir 21/12 ("tem que coordenar com o Painel… Milano em cima, Natúria embaixo"): a obra aberta aqui é avisada ao Painel,
    e a obra escolhida no Painel abre aqui. Mensagem entre janelas: {fonte:'fg-gestao'|'fg-painel', tipo:'obra', ob, nome, cliente, cnpj}. */
-function avisaPainel(){try{if(window.parent===window||S.sel.t!=='obra')return;var o=OB[S.sel.id],c=CL[S.sel.cl]||{};
+function avisaPainel(){try{if(window.parent===window||S.sel.t!=='obra')return;var o=OB[S.sel.id],c=CL[S.sel.cl]||{};if(o.sit===AGUARDA)return;   /* até o 1º pagamento o Painel nem toma conhecimento (Ilacir 22/12) */
   window.parent.postMessage({fonte:'fg-gestao',tipo:'obra',ob:o.id,nome:o.nome,cliente:c.nome||'',cnpj:c.doc||c.documento||''},'*')}catch(e){}}
 window.addEventListener('message',function(ev){var m=ev.data||{};if(m.fonte!=='fg-painel'||m.tipo!=='obra')return;if(formAberto())return;
   var id=m.ob&&OB[m.ob]?m.ob:'';
