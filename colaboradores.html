@@ -503,8 +503,7 @@ function recPdf(ano){var R=recD(),cs=recComps(ano),fs=R.fotos.filter(function(f)
   var h='<html><head><title>Recibos '+esc(R.nome)+' '+ano+'</title><style>body{font-family:Arial,sans-serif;font-size:12px;margin:18px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:4px 6px}th{background:#eee}.r{text-align:right}.pg{page-break-before:always;text-align:center}.pg img{max-width:100%;max-height:92vh}h1{font-size:18px}</style></head><body>'+
     '<h1>FG Engenharia — Recibos de pagamento assinados — '+esc(R.nome)+' — '+ano+'</h1><p>Gerado em '+new Date().toLocaleString('pt-BR')+'</p><table><tr><th>Salário de</th><th>Holerite</th><th>VR</th><th>VT</th><th>Folha</th><th class="r">Adiant.</th><th class="r">PIX no BB</th><th>Situação</th></tr>'+
     cs.map(function(c){var k=R.comps[c]||{},s=recSit(c),t=function(x){var L=recDocs(c).filter(function(d){return d.tipo===x});return !L.length?'falta':L.some(function(d){return d.foto})?'foto':'papel'};
-      return '<tr><td>'+recNome(c)+'</td><td>'+t('Holerite')+'</td><td>'+t('VR')+'</td><td>'+t('VT')+'</td><td>'+t('Folha de resumo')+(k.folha!=null?' '+num(k.folha):'')+'</td><td class="r">'+(k.adi!=null?num(k.adi):'—')+'</td><td class="r">'+num(s.px)+'</td><td>'+s.t+(k.obs?' — '+esc(k.obs):'')+'</td></tr>'}).join('')+'</table><div id="fotos"></div><script>/*TITULO_CORTADO_OK*/document.addEventListener('mouseover',function(e){var t=e.target;for(var i=0;i<3&&t&&t.nodeType===1&&t!==document.body;i++,t=t.parentElement){if(t.scrollWidth>t.clientWidth+1&&getComputedStyle(t).textOverflow==='ellipsis'){if(!t.getAttribute('title'))t.setAttribute('title',(t.innerText||t.textContent||'').trim());return}}},true);</script>
-</body></html>';
+      return '<tr><td>'+recNome(c)+'</td><td>'+t('Holerite')+'</td><td>'+t('VR')+'</td><td>'+t('VT')+'</td><td>'+t('Folha de resumo')+(k.folha!=null?' '+num(k.folha):'')+'</td><td class="r">'+(k.adi!=null?num(k.adi):'—')+'</td><td class="r">'+num(s.px)+'</td><td>'+s.t+(k.obs?' — '+esc(k.obs):'')+'</td></tr>'}).join('')+'</table><div id="fotos"></div></body></html>';
   w.document.write(h);w.document.close();if(!fs.length){w.document.getElementById('fotos').innerHTML='<p><b>Nenhuma foto anexada ainda neste ano.</b></p>';return}
   var ids=fs.map(function(f){return f.fileId}),i=0;toast('Montando o PDF com '+ids.length+' foto(s)…');
   (function lote(){if(i>=ids.length){toast('Pronto — use Imprimir › Salvar como PDF');setTimeout(function(){w.print()},600);return}var pd=ids.slice(i,i+6);i+=6;
@@ -755,6 +754,7 @@ var tent=0;(function pergunta(){var a=window.__fgAuth,rap=!!document.getElementB
  try{google.script.run.withSuccessHandler(function(s){if(s&&s.tem)liga(s.min)}).withFailureHandler(function(){}).telaBloqueioSituacao()}catch(e){if(tent++<600)setTimeout(pergunta,1000)}})();
 })();
 </script>
+<script>/*TITULO_CORTADO_OK*/document.addEventListener('mouseover',function(e){var t=e.target;for(var i=0;i<3&&t&&t.nodeType===1&&t!==document.body;i++,t=t.parentElement){if(t.scrollWidth>t.clientWidth+1&&getComputedStyle(t).textOverflow==='ellipsis'){if(!t.getAttribute('title'))t.setAttribute('title',(t.innerText||t.textContent||'').trim());return}}},true);</script>
 <script id="fg-formatos">
 /* Ilacir 13/11/2026 08:37: "corrija as formatações de CPF, CEP, reais... têm que ser corrigidas automaticamente pelo painel,
    independentemente de como o usuário digita". Vale para TODAS as páginas: o campo é reconhecido pelo rótulo
