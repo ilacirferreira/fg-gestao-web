@@ -389,6 +389,8 @@ function nome(n){return typeof FG_nome==='function'?FG_nome(n):n}
 function ender(s){return String(s||'').replace(/\s+/g,' ').trim().split(' ').map(function(w){var l=w.replace(/[^A-Za-zÀ-ú]/g,'');if(l.length>=2&&/^[^aeiouáéíóúâêôãõàAEIOUÁÉÍÓÚÂÊÔÃÕÀ]+$/.test(l))return w.toUpperCase();if(/^(apt|ap)\.?$/i.test(w))return 'Apto';return nome(w)}).join(' ')}
 var HOJE=new Date();var N=(D.nfs||[]).map(function(n){var p=String(n.emis||'').split('/');n.a=+p[2]||0;if(n.sit==='a receber'){var d=Math.floor((HOJE-new Date(n.a,(+p[1]||1)-1,+p[0]||1))/864e5);if(d>15){n.atr=d}}return n}).sort(function(a,b){return b.n-a.n});
 var ANOS=[];N.forEach(function(n){if(n.a&&ANOS.indexOf(n.a)<0)ANOS.push(n.a)});ANOS.sort(function(a,b){return b-a});
+/* 22/12: com um formulário aberto (emitir, cancelar, e-mail) a página não recarrega por baixo; atualiza ao voltar para a lista */
+var FGV=0;window.__fgQuieto=function(){if(S.modo==='lista')return false;FGV=1;return true};
 var S={ano:ANOS[0]||new Date().getFullYear(),pg:0,q:'',modo:'lista',escolher:'',PT:10,f:{}};
 var PEND={'a receber':1,'atrasada':1,'sem baixa':1,'a cancelar':1};
 function filtradas(){var q=S.q.toLowerCase();return N.filter(function(n){if(S.filtro&&!(PEND[n.sit]&&!n.teste))return false;if(S.filtro&&!q)return true;if(q)return ('nf '+n.n+' '+n.cln+' '+n.obn+' '+n.doc+' '+num(n.bruto)).toLowerCase().indexOf(q)>=0;return n.a===S.ano})}
@@ -457,7 +459,7 @@ function imprimir(nn){var n0=acha(nn);if(!n0.pdf&&n0.link){window.open(n0.link,'
 function aguarde(on,tit){var o=document.getElementById('wait');if(!on){if(o)o.remove();return}o=document.createElement('div');o.id='wait';o.className='ovl';o.innerHTML='<div><div class="spin"></div><b>'+esc(tit)+'</b>Não clique de novo nem feche a tela.<br>Pode levar alguns minutos.</div>';document.body.appendChild(o)}
 function resultado(msg,ok){var o=document.createElement('div');o.className='ovl';o.innerHTML='<div><b style="color:'+(ok?'#1E6B3E':'#9B1C1C')+'">'+(ok?'Pronto':'Atenção')+'</b><div style="text-align:left;white-space:pre-wrap">'+esc(msg)+'</div><br><button class="pb az" style="min-width:160px">Fechar</button></div>';o.querySelector('button').onclick=function(){o.remove();FG_ir('notas','',true)};document.body.appendChild(o)}
 /* modos */
-function abrir(m){S.escolher='';S.modo=m;if(m==='emitir')S.f={};tudo()}
+function abrir(m){if(m==='lista'&&FGV){location.reload();return}S.escolher='';S.modo=m;if(m==='emitir')S.f={};tudo()}
 function escolher(t){S.modo='lista';S.escolher=t;S.f={};tudo();toast(t==='canc'?'Clique na nota que quer cancelar.':'Clique na nota que quer substituir.')}
 function escolheu(nn){var n=acha(nn),t=S.escolher;S.escolher='';
   if(t==='canc'){S.c={n:nn,mot:'',det:'',avisar:true,para:{}};(n.emails||[]).forEach(function(m){S.c.para[m]=1});S.modo='canc';tudo();return}
