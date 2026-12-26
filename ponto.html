@@ -100,6 +100,7 @@ function dt(d){var p=d.split('/');return new Date(+p[2],+p[1]-1,+p[0])}
 /* ===== barra de botões (as ações ficam em cima, nunca embaixo do formulário) ===== */
 function desenhaBarra(){if(!E)return;var s=E.situacao,b=[];
   var tn=nomesTabs()[TAB]||'';
+  if(E.clique===false){$('tbar').innerHTML='<button '+(ESPERA?'disabled ':'')+'onclick="carregar()">Atualizar</button>';return}
   if(tn==='Minha Senha de Liberação')b.push(['Gravar Minha Senha','gravarSenha()','pri']);
   else if(tn==='Imprimir Folha do Mês')b.push(['Imprimir Folha de '+mesSel().nome,'imprimirFolha()','pri']);
   else if(tn==='Corrigir Marcação')b.push(['Gravar Correção (senha do Ilacir)','corrigir()','pri']);
@@ -115,13 +116,15 @@ function desenha(){if(!E)return;var s=E.situacao,hoje=E.dias[E.hoje]||{};
   desenhaBarra();
   var av='';
   /* Ilacir 11/11 10:57: as duas mensagens fixas numa faixa só, lado a lado */
-  var fx=[];if(E.cfg&&E.cfg.mensagem)fx.push('<div class="aviso bad" style="flex:1;font-weight:600;text-align:center">'+esc(E.cfg.mensagem)+'</div>');
-  if(E.cfg&&E.cfg.mensagem2)fx.push('<div class="aviso info" style="flex:1;font-weight:600;text-align:center">'+esc(E.cfg.mensagem2)+'</div>');
+  /* Ilacir 26/12: ponto por clique desligado; o ponto é na folha de papel */
+  var pap=E.clique===false;if(pap)av+='<div class="aviso info" style="font-weight:600;text-align:center;font-size:18px">'+(dt(E.hoje)<new Date(2027,0,1)?'A partir de 01/01/2027, o ponto é na folha de papel.':'O ponto é na folha de papel. Preencha e assine todos os dias.')+'</div>';
+  var fx=[];if(!pap&&E.cfg&&E.cfg.mensagem)fx.push('<div class="aviso bad" style="flex:1;font-weight:600;text-align:center">'+esc(E.cfg.mensagem)+'</div>');
+  if(!pap&&E.cfg&&E.cfg.mensagem2)fx.push('<div class="aviso info" style="flex:1;font-weight:600;text-align:center">'+esc(E.cfg.mensagem2)+'</div>');
   if(fx.length)av+='<div style="display:flex;gap:8px;min-width:0">'+fx.join('')+'</div>';
   /* Ilacir 10/11 17:58: compromissos da agenda do Início para ela (e para Todos) */
   if(E.agenda&&E.agenda.length)av+='<div class="aviso info" style="text-align:left"><b>Compromissos:</b> '+E.agenda.map(function(x){return (x.data===E.hoje?'<b>hoje</b>':esc(x.data.slice(0,5)))+(x.hora?' '+esc(x.hora):'')+' — '+esc(x.texto)}).join(' · ')+'</div>';
-  if(E.teste)av+='<div class="aviso warn" title="Seu e-mail não está ligado a um colaborador: as marcações ficam como TESTE e não entram na folha de ninguém.">MODO TESTE — estas marcações não entram na folha da Edna.</div>';
-  if(+E.hoje.slice(0,2)<=5&&!E.teste)av+='<div class="aviso warn" style="cursor:pointer" onclick="TAB=nomesTabs().indexOf(\'Imprimir Folha do Mês\');desenha()">Imprima e assine a folha de ponto de '+mesesOpc()[0].nome+' — clique aqui.</div>';
+  if(E.teste&&!pap)av+='<div class="aviso warn" title="Seu e-mail não está ligado a um colaborador: as marcações ficam como TESTE e não entram na folha de ninguém.">MODO TESTE — estas marcações não entram na folha da Edna.</div>';
+  if(+E.hoje.slice(0,2)<=5&&!E.teste&&!pap)av+='<div class="aviso warn" style="cursor:pointer" onclick="TAB=nomesTabs().indexOf(\'Imprimir Folha do Mês\');desenha()">Imprima e assine a folha de ponto de '+mesesOpc()[0].nome+' — clique aqui.</div>';
   /* Ilacir 10/11 18:24: nunca mais de 6 horas de trabalho */
   if(E.saidaAte){var fal=minAte(E.saidaAte);/* Ilacir 10/11 18:25: com 5h30 de trabalho, avisa que o expediente se encerra em 30 minutos */
     av+='<div class="aviso '+(fal<=30?'bad':'info')+'" style="font-weight:600;text-align:center;'+(fal<=30?'font-size:18px':'')+'">'+(fal<=0?'Você chegou a 6 horas de trabalho: marque agora a Saída.':fal<=30?'Seu expediente se encerra em '+fal+' minuto'+(fal>1?'s':'')+' (às '+E.saidaAte+'). Marque a Saída até lá.':'Jornada máxima de 6 horas: marque a saída até as '+E.saidaAte+'.')+'</div>'}
@@ -130,16 +133,17 @@ function desenha(){if(!E)return;var s=E.situacao,hoje=E.dias[E.hoje]||{};
   if(s.pendente)av+='<div class="aviso bad">'+esc(s.motivo)+'</div>';
   $('avisoTopo').innerHTML=av;$('avisoTopo').style.display=av?'block':'none';
   var d=dt(E.hoje);
+  $('caixas').style.display=pap?'none':'';
   $('caixas').innerHTML='<div class="box relogio"><small>'+DIAS_SEM[d.getDay()]+', '+E.hoje+'</small><b id="relogio">--:--</b><em title="A marcação grava a hora do servidor do Google, no momento do clique.">a marcação usa a hora do Google</em></div>'+
     TIPOS.map(function(t){var m=hoje[t],prox=s.pode&&s.tipo===t;return '<div class="box'+(m?' feito':prox?' prox':'')+'"><small>'+NOMES[t]+'</small><b>'+(m?m.h:'—')+'</b><em>'+(m?(m.o==='correcao'?'corrigida (era '+esc(m.ori)+')':'marcada ✓'):prox?'próxima marcação':'&nbsp;')+'</em></div>'}).join('');
   var tabs=nomesTabs();
   if(TAB>=tabs.length)TAB=0;
   $('tabs').innerHTML=tabs.map(function(t,i){return '<div class="tab'+(i===TAB?' on':'')+'" onclick="TAB='+i+';desenha()">'+t+'</div>'}).join('');
   if(s.pendente&&TAB===0&&!E._foi){E._foi=1;TAB=1;return desenha()}
-  var tn=tabs[TAB];$('pane').innerHTML=TAB===0?paneMes():/^Liberar/.test(tn)?paneLiberar():tn==='Corrigir Marcação'?paneCorrigir():tn==='Imprimir Folha do Mês'?paneFolha():tn==='E-mails'?paneEmail():/^Tickets/.test(tn)?paneTk():tn==='Calendário e Lembretes'?paneAgenda():tn==='Meus Dados'?paneMeus():tn==='Projetos'?paneProj():tn==='ARTs'?paneArts():tn==='Minha Senha de Liberação'?paneSenha():paneComo();desenhaBarra();cabe()}
+  var tn=tabs[TAB];$('pane').innerHTML=/^Ponto de/.test(tn)?paneMes():/^Liberar/.test(tn)?paneLiberar():tn==='Corrigir Marcação'?paneCorrigir():tn==='Imprimir Folha do Mês'?paneFolha():tn==='E-mails'?paneEmail():/^Tickets/.test(tn)?paneTk():tn==='Calendário e Lembretes'?paneAgenda():tn==='Meus Dados'?paneMeus():tn==='Projetos'?paneProj():tn==='ARTs'?paneArts():tn==='Minha Senha de Liberação'?paneSenha():paneComo();desenhaBarra();cabe()}
 function cabe(){[].forEach.call(document.querySelectorAll('td.fit'),function(e){e.style.fontSize='';var f=parseFloat(getComputedStyle(e).fontSize);while(e.scrollWidth>e.clientWidth+1&&f>9.5){f-=0.5;e.style.fontSize=f+'px'}})}
 /* Ilacir 26/12: a aba Tickets só aparece com a chave ligada */
-function nomesTabs(){return nomesTabsTodas().filter(function(t){return E.tickets||!/^Tickets/.test(t)})}
+function nomesTabs(){return nomesTabsTodas().filter(function(t){return (E.tickets||!/^Tickets/.test(t))&&(E.clique!==false||!/^(Ponto de|Liberar|Como Funciona|Corrigir|Imprimir|Minha Senha)/.test(t))})}
 function nomesTabsTodas(){var s=E.situacao,d=dt(E.hoje),t=['Ponto de '+MESES[d.getMonth()],(s.pendente?'Liberar '+s.pendente.data:'Como Funciona'),'Corrigir Marcação','E-mails',(TKM&&TKM.filter(function(t){return t.comigo}).length?'Tickets ('+TKM.filter(function(t){return t.comigo}).length+')':'Tickets'),'Imprimir Folha do Mês','Calendário e Lembretes','Meus Dados','Projetos','ARTs'];if(E.podeSenha)t.push('Minha Senha de Liberação');return t}
 function paneCorrigir(){var o=['entrada','almoco','volta','saida'].map(function(t){return '<option value="'+t+'">'+NOMES[t]+'</option>'}).join('');
   return '<div class="aviso info" style="margin-bottom:12px" title="A correção é feita aqui, no computador da colaboradora, e liberada na frente dela com a senha do Ilacir ou do Thiago. A hora original fica guardada.">Correção feita aqui, na frente da Edna, e liberada com a senha do Ilacir ou do Thiago. A hora original fica guardada.</div><div class="form">'+
