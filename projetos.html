@@ -498,8 +498,11 @@ window.addEventListener('message',function(ev){var m=ev.data||{};if(m.fonte!=='f
 
 /* ---------- painel direito ---------- */
 function abasDe(){
-  return S.sel.t==='obra'?[['obra','Projeto'],['cliente','Cliente'],['contrato','Contrato'],['financeiro','Parcelas e Recebimentos'],['notas','Notas Fiscais'],['contatos','Contatos'],['documentos','Documentos'],['emails','E-mails'],['tickets','Tickets'],['historico','Histórico'],['arquivo','Arquivo']]
-                         :[['cliente','Cliente'],['obras','Projetos'],['financeiro','Parcelas e Recebimentos'],['notas','Notas Fiscais'],['contatos','Contatos'],['documentos','Documentos'],['emails','E-mails'],['historico','Histórico'],['arquivo','Arquivo']];
+  return S.sel.t==='obra'?abasObra().filter(function(a){return a[0]!=='tickets'||D.tickets}):[['cliente','Cliente'],['obras','Projetos'],['financeiro','Parcelas e Recebimentos'],['notas','Notas Fiscais'],['contatos','Contatos'],['documentos','Documentos'],['emails','E-mails'],['historico','Histórico'],['arquivo','Arquivo']];
+}
+/* Ilacir 26/12: a aba Tickets só aparece com a chave ligada (Configurações › Funções Ligadas) */
+function abasObra(){
+  return [['obra','Projeto'],['cliente','Cliente'],['contrato','Contrato'],['financeiro','Parcelas e Recebimentos'],['notas','Notas Fiscais'],['contatos','Contatos'],['documentos','Documentos'],['emails','E-mails'],['tickets','Tickets'],['historico','Histórico'],['arquivo','Arquivo']];
 }
 function desenhaPainel(){
   var c=CL[S.sel.cl],o=S.sel.t==='obra'?OB[S.sel.id]:null;
