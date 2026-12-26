@@ -430,7 +430,7 @@ var AVISOS=[
 {g:'sab',t:'Extrato do BB conferido até 30/10/2026',d:'Mande o extrato de novembro pelo app do BB (compartilhar para fgengenhariadf)',p:'Bancos',a:'Enviar Extrato'}
 ];
 /* Avisos do ponto (Ilacir 10/11): calculados na hora, com o relógio deste computador, a partir das marcações copiadas. Só de quem já tem e-mail ligado. */
-function ptAvisosCli(P){if(!P||!P.colabs)return [];var d=new Date(),z=function(n){return ('0'+n).slice(-2)},hoje=z(d.getDate())+'/'+z(d.getMonth()+1)+'/'+d.getFullYear(),mi=function(h){var p=String(h).split(':');return (+p[0])*60+(+p[1]||0)},agora=d.getHours()*60+d.getMinutes();
+function ptAvisosCli(P){if(!P||P.desligado||!P.colabs)return [];var d=new Date(),z=function(n){return ('0'+n).slice(-2)},hoje=z(d.getDate())+'/'+z(d.getMonth()+1)+'/'+d.getFullYear(),mi=function(h){var p=String(h).split(':');return (+p[0])*60+(+p[1]||0)},agora=d.getHours()*60+d.getMinutes();
 var cfg=P.cfg||{},hr=cfg.horarios||{},tol=cfg.tolMin==null?60:+cfg.tolMin,fer=cfg.feriados||[],k=function(x){return x.slice(6)+x.slice(3,5)+x.slice(0,2)},NA={entrada:'a entrada',almoco:'a saída para o almoço',volta:'a volta do almoço',saida:'a saída'},out=[];
 Object.keys(P.colabs).forEach(function(c){var C=P.colabs[c];if(c==='teste'||!C.email)return;var D=C.dias||{},ds=Object.keys(D).filter(function(x){return k(x)<k(hoje)}).sort(function(a,b){return k(a)<k(b)?1:-1});
 if(ds.length&&!D[ds[0]].saida)out.push(C.nome+' não marcou a saída de '+ds[0]+' — a entrada de hoje está bloqueada');
