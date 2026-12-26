@@ -379,7 +379,7 @@ function casa(t){var q=S.busca.toLowerCase();return !q||[t.id,t.obra,t.obra_nome
 function lista(){var s=S.sel;if(s.t==='f'){var f=FILTROS.filter(function(x){return x[0]===s.f})[0];return T.filter(function(t){return f[2](t)&&casa(t)})}
  if(s.t==='ob')return T.filter(function(t){return t.obra===s.o&&!t.arquivado&&casa(t)});return T.filter(casa)}
 var TB=[['Voltar','voltar',''],['Início','inicio',''],['Novo Ticket','novoTk','novo'],['Colar Bloco','colar','']];
-function desenhaToolbar(){document.getElementById('toolbar').innerHTML=TB.filter(function(b){return !(D&&D.soTickets&&b[1]==='inicio')}).map(function(b){return '<button class="tb '+b[2]+'" onclick="'+b[1]+'()">'+b[0]+'</button>'}).join('')}
+function desenhaToolbar(){document.getElementById('toolbar').innerHTML=TB.filter(function(b){return !(D&&D.soTickets&&b[1]==='inicio')&&!(D&&D.desligado&&/novoTk|colar/.test(b[1]))}).map(function(b){return '<button class="tb '+b[2]+'" onclick="'+b[1]+'()">'+b[0]+'</button>'}).join('')}
 function voltar(){if(S.tk||S.modo){S.tk='';S.modo='';desenha();return}if(D&&D.soTickets){S.sel={t:'f',f:'comigo'};desenha();return}if(typeof FG_volta==='function'&&FG_VT){FG_volta();return}inicio()}
 function inicio(){if(typeof FG_ir==='function'){FG_ir('inicio');return}S.sel={t:'f',f:'comigo'};S.tk='';S.modo='';desenha()}
 function sel(o){S.hist.push(JSON.stringify(S.sel));S.sel=o;S.tk='';S.modo='';S.pg=0;desenha()}
@@ -410,7 +410,7 @@ function cab(){var s=S.sel,oo=s.t==='ob'?(OBS.filter(function(o){return o.id===s
  tituloCabe();
  var c=function(f){return T.filter(FILTROS.filter(function(x){return x[0]===f})[0][2]).length},mes=(D&&D.hoje||'').slice(0,7);
  document.getElementById('kpis').innerHTML=kpi('Comigo',c('comigo'),'esperando você',c('comigo')?'db':'',"sel({t:'f',f:'comigo'})")+kpi('Que Eu Abri · Aguardando',c('aguard'),'sem resposta ainda','',"sel({t:'f',f:'aguard'})")+kpi('Vencidos',c('venc'),'prazo passou',c('venc')?'db':'',"sel({t:'f',f:'venc'})")+kpi('Fechados no Mês',T.filter(function(t){return t.estado==='fechado'&&/fechou/.test(t.historico)&&String(t.historico).split(' | ').some(function(h){return h.slice(0,7)===mes&&/fechou/.test(h)})}).length,'decisões registradas','',"sel({t:'f',f:'fech'})")}
-function tabela(ls){if(D&&D.erro)return '<div class="info" style="color:#8E2A1F;font-weight:600">'+esc(D.erro)+' — aperte F5 para tentar de novo.</div>';if(D&&D.carregando)return '<div class="info">Abrindo os seus tickets…</div>';var n=Math.max(1,Math.ceil(ls.length/PT));if(S.pg>n-1)S.pg=n-1;var pg=ls.slice(S.pg*PT,S.pg*PT+PT);
+function tabela(ls){if(D&&D.desligado)return '<div class="info">Os Tickets estão desligados. Para usar, ligue em Configurações › Funções Ligadas.</div>';if(D&&D.erro)return '<div class="info" style="color:#8E2A1F;font-weight:600">'+esc(D.erro)+' — aperte F5 para tentar de novo.</div>';if(D&&D.carregando)return '<div class="info">Abrindo os seus tickets…</div>';var n=Math.max(1,Math.ceil(ls.length/PT));if(S.pg>n-1)S.pg=n-1;var pg=ls.slice(S.pg*PT,S.pg*PT+PT);
  if(!ls.length)return '<div class="info">Nenhum ticket aqui.</div>';
  /* Ilacir 12/11 11:18: a lista tem que caber — colunas com largura fixa; o que não cabe termina em … (texto inteiro ao passar o mouse) */
  return '<div class="tablewrap" id="tw"><table class="tk-tab"><colgroup><col style="width:72px"><col style="width:104px"><col style="width:15%"><col style="width:84px"><col style="width:150px"><col><col style="width:110px"><col style="width:104px"></colgroup><thead><tr><th>Nº</th><th>Aberto em</th><th>Projeto · Item</th><th>Tipo</th><th>De → Para</th><th>Assunto</th><th>Prazo</th><th>Estado</th></tr></thead><tbody>'+pg.map(function(t){
@@ -613,9 +613,9 @@ onAuthStateChanged(auth, async u => {
       onSnapshot(doc(db, 'paginas', 'tickets'), s3 => { if (!s3.exists()) return;
         const q3 = s3.get('atualizado') ? s3.get('atualizado').toDate() : null;
         if (s3.get('json') === base) { if (q3) { const ft = $('fgTempo'); ft.textContent = ft.textContent.replace(/dados de [^·]+/, 'dados de ' + q3.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' ').replace(/ · conferido agora/, ''); } return; }
-        base = s3.get('json');
+        base = s3.get('json'); if (window.__fgQuieto && window.__fgQuieto()) return;
         const ae = document.activeElement, dig = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !ae.disabled;
-        if (!dig && !document.querySelector('.modal.on') && !window.__fgGravando) { location.reload(); return; }
+        if (!dig && !document.querySelector('.modal.on') && !document.getElementById('prOcupa') && !window.__fgGravando) { location.reload(); return; }
         if (document.getElementById('fgNovo')) return; const f = document.createElement('div'); f.id = 'fgNovo';
         f.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:300;background:#F2C94C;color:#1E2733;font:600 17px Segoe UI,Arial,sans-serif;text-align:center;padding:12px;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25)';
         f.textContent = 'Há dados novos no sistema — clique aqui para atualizar a página (termine antes o que está digitando).'; f.onclick = () => location.reload(); document.body.appendChild(f);
