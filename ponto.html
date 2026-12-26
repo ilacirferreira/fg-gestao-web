@@ -138,7 +138,9 @@ function desenha(){if(!E)return;var s=E.situacao,hoje=E.dias[E.hoje]||{};
   if(s.pendente&&TAB===0&&!E._foi){E._foi=1;TAB=1;return desenha()}
   var tn=tabs[TAB];$('pane').innerHTML=TAB===0?paneMes():/^Liberar/.test(tn)?paneLiberar():tn==='Corrigir Marcação'?paneCorrigir():tn==='Imprimir Folha do Mês'?paneFolha():tn==='E-mails'?paneEmail():/^Tickets/.test(tn)?paneTk():tn==='Calendário e Lembretes'?paneAgenda():tn==='Meus Dados'?paneMeus():tn==='Projetos'?paneProj():tn==='ARTs'?paneArts():tn==='Minha Senha de Liberação'?paneSenha():paneComo();desenhaBarra();cabe()}
 function cabe(){[].forEach.call(document.querySelectorAll('td.fit'),function(e){e.style.fontSize='';var f=parseFloat(getComputedStyle(e).fontSize);while(e.scrollWidth>e.clientWidth+1&&f>9.5){f-=0.5;e.style.fontSize=f+'px'}})}
-function nomesTabs(){var s=E.situacao,d=dt(E.hoje),t=['Ponto de '+MESES[d.getMonth()],(s.pendente?'Liberar '+s.pendente.data:'Como Funciona'),'Corrigir Marcação','E-mails',(TKM&&TKM.filter(function(t){return t.comigo}).length?'Tickets ('+TKM.filter(function(t){return t.comigo}).length+')':'Tickets'),'Imprimir Folha do Mês','Calendário e Lembretes','Meus Dados','Projetos','ARTs'];if(E.podeSenha)t.push('Minha Senha de Liberação');return t}
+/* Ilacir 26/12: a aba Tickets só aparece com a chave ligada */
+function nomesTabs(){return nomesTabsTodas().filter(function(t){return E.tickets||!/^Tickets/.test(t)})}
+function nomesTabsTodas(){var s=E.situacao,d=dt(E.hoje),t=['Ponto de '+MESES[d.getMonth()],(s.pendente?'Liberar '+s.pendente.data:'Como Funciona'),'Corrigir Marcação','E-mails',(TKM&&TKM.filter(function(t){return t.comigo}).length?'Tickets ('+TKM.filter(function(t){return t.comigo}).length+')':'Tickets'),'Imprimir Folha do Mês','Calendário e Lembretes','Meus Dados','Projetos','ARTs'];if(E.podeSenha)t.push('Minha Senha de Liberação');return t}
 function paneCorrigir(){var o=['entrada','almoco','volta','saida'].map(function(t){return '<option value="'+t+'">'+NOMES[t]+'</option>'}).join('');
   return '<div class="aviso info" style="margin-bottom:12px" title="A correção é feita aqui, no computador da colaboradora, e liberada na frente dela com a senha do Ilacir ou do Thiago. A hora original fica guardada.">Correção feita aqui, na frente da Edna, e liberada com a senha do Ilacir ou do Thiago. A hora original fica guardada.</div><div class="form">'+
    '<div class="fld"><label>Dia</label><input id="cDia" value="'+esc(E.hoje)+'" style="min-width:150px"></div><div class="fld"><label>Marcação</label><select id="cTipo">'+o+'</select></div><div class="fld"><label>Hora certa</label><input id="cHora" type="time"></div>'+
@@ -183,7 +185,7 @@ function paneEmail(){ecLeForm();if(!EC.lista&&!EC.carr&&!EC.erro)setTimeout(ecCa
 var TKM=null,TKM_C=0,TKS='',TKM_T=0,TKD=null,TKMODO='';
 /* atualiza sozinha: ao abrir a página, ao entrar na aba Tickets (se passou 1 min) e a cada 5 minutos */
 setInterval(function(){if(E)tkCarrega()},300000);
-function tkCarrega(){if(TKM_C)return;TKM_C=1;chamar('tkListar',[],function(r){TKD=r||TKD;TKM=(r&&r.lista)||[];TKM_C=0;TKM_T=Date.now();desenha()},function(m){TKM_C=0;toast('Os tickets não abriram: '+m)})}
+function tkCarrega(){if(TKM_C||!E||!E.tickets)return;TKM_C=1;chamar('tkListar',[],function(r){TKD=r||TKD;TKM=(r&&r.lista)||[];TKM_C=0;TKM_T=Date.now();desenha()},function(m){TKM_C=0;toast('Os tickets não abriram: '+m)})}
 function tkDt(x){var m=String(x||'').match(/^(\d{4})-(\d\d)-(\d\d)(?: (\d\d:\d\d))?/);return m?m[3]+'/'+m[2]+(m[4]?' '+m[4]:''):''}
 /* Ilacir 12/11 08:01: a Edna também abre tickets (Novo Ticket) e grava blocos prontos (Colar Bloco), sempre ligados a uma obra */
 var TK_IN='font:16px inherit;padding:7px 8px;border:1px solid #9FB3C8;border-radius:6px;width:100%;box-sizing:border-box';
