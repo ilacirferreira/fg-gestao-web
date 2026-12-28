@@ -283,6 +283,7 @@ body .pgline .mini{width:24px;height:22px;min-width:24px;min-height:22px;border-
 table.cf{border-collapse:collapse;width:100%;font-size:16px}
 table.cf td{padding:5px 10px;border-bottom:1px solid #E3E7EC;vertical-align:top}
 table.cf td:first-child{color:#5A6676;white-space:nowrap;width:1%}
+table.cf td:not(:first-child){white-space:normal;overflow-wrap:anywhere} /* Ilacir 28/12: texto longo quebra a linha; antes passava por baixo dos quadros da direita */
 .duas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;flex:1;min-height:0}
 .tot{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .tot div{border:1px solid #D5DBE2;border-radius:8px;padding:6px 12px}
