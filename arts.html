@@ -283,6 +283,7 @@ body .pgline .mini{width:24px;height:22px;min-width:24px;min-height:22px;border-
 table.cf{border-collapse:collapse;width:100%;font-size:16px}
 table.cf td{padding:5px 10px;border-bottom:1px solid #E3E7EC;vertical-align:top}
 table.cf td:first-child{color:#5A6676;white-space:nowrap;width:1%}
+table.cf td:not(:first-child){white-space:normal;overflow-wrap:anywhere} /* Ilacir 28/12: texto longo quebra a linha; antes passava por baixo dos quadros da direita */
 .duas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;flex:1;min-height:0}
 .tot{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .tot div{border:1px solid #D5DBE2;border-radius:8px;padding:6px 12px}
@@ -584,9 +585,9 @@ onAuthStateChanged(auth, async u => {
       onSnapshot(doc(db, 'paginas', 'arts'), s3 => { if (!s3.exists()) return;
         const q3 = s3.get('atualizado') ? s3.get('atualizado').toDate() : null;
         if (s3.get('json') === base) { if (q3) { const ft = $('fgTempo'); ft.textContent = ft.textContent.replace(/dados de [^·]+/, 'dados de ' + q3.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' ').replace(/ · conferido agora/, ''); } return; }
-        base = s3.get('json');
+        base = s3.get('json'); if (window.__fgQuieto && window.__fgQuieto()) return;
         const ae = document.activeElement, dig = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !ae.disabled;
-        if (!dig && !document.querySelector('.modal.on') && !window.__fgGravando) { location.reload(); return; }
+        if (!dig && !document.querySelector('.modal.on') && !document.getElementById('prOcupa') && !window.__fgGravando) { location.reload(); return; }
         if (document.getElementById('fgNovo')) return; const f = document.createElement('div'); f.id = 'fgNovo';
         f.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:300;background:#F2C94C;color:#1E2733;font:600 17px Segoe UI,Arial,sans-serif;text-align:center;padding:12px;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25)';
         f.textContent = 'Há dados novos no sistema — clique aqui para atualizar a página (termine antes o que está digitando).'; f.onclick = () => location.reload(); document.body.appendChild(f);
