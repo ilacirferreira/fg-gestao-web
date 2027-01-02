@@ -17,6 +17,29 @@ var u=new URL(location.href);u.searchParams.set('v',sha);location.replace(u.toSt
 }).catch(function(){})}
 ver();document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')ver()});
 }catch(e){}})();</script><!--/fg-versao-->
+<!--fg-obra--><script>(function(){try{
+if(window.parent===window)return;
+var K='fgObIda',tela=null,guardada=null,ult='',mudo=false,ida='',SEM='Edifício ainda não ligado a uma obra. Use Ligar ao Gestão, no alto.';
+/* ida: o usuário clicou, dentro do Gestão, para abrir outra obra em outra tela; vale a dele, não a que o Painel repete ao trocar de tela */
+try{ida=sessionStorage.getItem(K)||'';sessionStorage.removeItem(K)}catch(e){}
+if(ida&&new URLSearchParams(location.search).get('ob')!==ida)ida='';
+function trata(m){var ob=String(m.ob||'').trim(),r;if(!ob&&!String(m.nome||'').trim())return;if(ida&&ob!==ida)return;
+if(ob&&tela.atual()===ob){ult=ob;return}
+mudo=true;try{r=ob?tela.abre(ob):false;if(r===false){tela.limpa(ob?'A obra '+ob+' não foi encontrada no Gestão.':SEM);ult=''}else ult=ob}finally{mudo=false}}
+window.addEventListener('message',function(ev){var m=ev.data;if(!m||m.fonte!=='fg-painel'||m.tipo!=='obra'||ev.source!==window.parent||ev.origin!==location.origin)return;
+guardada=m;if(tela)trata(m)});
+/* marca a ida em toda troca de tela que leva a obra no endereço */
+document.addEventListener('click',function(){var f=window.FG_ir;if(typeof f!=='function'||f.__ob)return;
+window.FG_ir=function(p,x,s){var k=/[?&]ob=(OB\d+)/.exec(x||'');if(k)try{sessionStorage.setItem(K,k[1])}catch(e){}return f.apply(this,arguments)};window.FG_ir.__ob=1},true);
+window.FGObra={
+/* tela: {atual():'OB…'|'', abre(ob):false se não existe, limpa(texto), dados():{ob,nome,cliente,cnpj}|null} */
+liga:function(t){tela=t;if(!ida)ult=t.atual()||'';if(guardada)trata(guardada);this.avisa();if(ida)setTimeout(function(){ida=''},1500)},
+/* avisa o Painel quando a obra aberta mudou aqui */
+avisa:function(){if(!tela||mudo)return;var o=tela.dados();if(!o||!o.ob||o.ob===ult)return;ult=o.ob;
+window.parent.postMessage({fonte:'fg-gestao',tipo:'obra',ob:o.ob,nome:o.nome||'',cliente:o.cliente||'',cnpj:o.cnpj||''},location.origin)}};
+/* voltar do navegador: a página volta como estava, e o Painel precisa saber qual obra é */
+window.addEventListener('pageshow',function(e){if(e.persisted&&tela){ult='';window.FGObra.avisa()}});
+}catch(e){}})();</script><!--/fg-obra-->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FG Gestão – Tickets</title>
 <style>
@@ -473,7 +496,7 @@ function colarConferir(){var x=v('cTxt');if(!x){toast('Cole o bloco primeiro.');
 function colarGravar(){var x=v('cTxt');if(!x){toast('Cole o bloco primeiro.');return}toast('Gravando…');srv('tkColar',[x,true],function(d){S.modo='';aplica(d);toast('Tickets gravados ✓');S.sel={t:'f',f:'abri'};desenha()})}
 function fecharModal(){document.getElementById('modal').classList.remove('on')}
 document.getElementById('busca').addEventListener('input',function(){S.busca=this.value.trim();S.pg=0;desenhaArvore();desenhaPainel()});
-function desenha(){desenhaToolbar();desenhaArvore();desenhaPainel()}
+function desenha(){desenhaToolbar();desenhaArvore();desenhaPainel();if(window.FGObra)FGObra.avisa()}
 (function(){var d=document.getElementById('divisor'),b=document.querySelector('.body'),arr=false;
 function ap(w){w=Math.max(260,Math.min(w,Math.round(window.innerWidth*0.6)));b.style.setProperty('--larg',w+'px');return w}
 try{var g=+localStorage.getItem('fgArvoreLarg');if(g)ap(g)}catch(e){}
@@ -484,6 +507,12 @@ d.addEventListener('dblclick',function(){b.style.removeProperty('--larg');try{lo
 /* ?ob=OB0001 abre o projeto; ?tk=T-0003 abre o ticket */
 (function(){try{var q=new URLSearchParams(location.search),ob=q.get('ob'),tk=q.get('tk');if(ob)S.sel={t:'ob',o:ob.replace(/[^A-Z0-9]/g,'')};if(tk){S.tk=tk.replace(/[^A-Z0-9-]/g,'')}}catch(e){}})();
 desenha();
+/* Ilacir 02/01/2027: dentro do Painel, mostra os tickets da obra que está no alto dele (FGObra: tools/obraWeb.js) */
+if(window.FGObra)FGObra.liga({
+  atual:function(){return S.sel.t==='ob'&&S.sel.o!=='OB0000'?S.sel.o:''},
+  abre:function(ob){if(S.tk||S.modo)return;sel({t:'ob',o:ob})},
+  limpa:function(t){if(S.tk||S.modo)return;sel({t:'f',f:'todos'});toast(t)},
+  dados:function(){var o=this.atual();return o?{ob:o,nome:(OBS.filter(function(x){return x.id===o})[0]||{}).nome}:null}});
 /* a cópia rápida não traz tickets; a lista vem do servidor, só com os tickets de quem entrou */
 google.script.run.withSuccessHandler(function(d){aplica(d);if(!T.filter(function(t){return t.comigo}).length&&S.sel.t==='f'&&S.sel.f==='comigo')S.sel={t:'f',f:'todos'};desenha()}).withFailureHandler(function(e){if(D&&D.daCopia&&!D.carregando){toast('Não conferiu com o servidor agora: '+(e&&e.message||e));return}var m='Os tickets não abriram: '+(e&&e.message||e);toast(m);D.carregando=0;D.erro=m;desenha()}).tkListar();
 
