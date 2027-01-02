@@ -17,6 +17,29 @@ var u=new URL(location.href);u.searchParams.set('v',sha);location.replace(u.toSt
 }).catch(function(){})}
 ver();document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')ver()});
 }catch(e){}})();</script><!--/fg-versao-->
+<!--fg-obra--><script>(function(){try{
+if(window.parent===window)return;
+var K='fgObIda',tela=null,guardada=null,ult='',mudo=false,ida='',SEM='Edifício ainda não ligado a uma obra. Use Ligar ao Gestão, no alto.';
+/* ida: o usuário clicou, dentro do Gestão, para abrir outra obra em outra tela; vale a dele, não a que o Painel repete ao trocar de tela */
+try{ida=sessionStorage.getItem(K)||'';sessionStorage.removeItem(K)}catch(e){}
+if(ida&&new URLSearchParams(location.search).get('ob')!==ida)ida='';
+function trata(m){var ob=String(m.ob||'').trim(),r;if(!ob&&!String(m.nome||'').trim())return;if(ida&&ob!==ida)return;
+if(ob&&tela.atual()===ob){ult=ob;return}
+mudo=true;try{r=ob?tela.abre(ob):false;if(r===false){tela.limpa(ob?'A obra '+ob+' não foi encontrada no Gestão.':SEM);ult=''}else ult=ob}finally{mudo=false}}
+window.addEventListener('message',function(ev){var m=ev.data;if(!m||m.fonte!=='fg-painel'||m.tipo!=='obra'||ev.source!==window.parent||ev.origin!==location.origin)return;
+guardada=m;if(tela)trata(m)});
+/* marca a ida em toda troca de tela que leva a obra no endereço */
+document.addEventListener('click',function(){var f=window.FG_ir;if(typeof f!=='function'||f.__ob)return;
+window.FG_ir=function(p,x,s){var k=/[?&]ob=(OB\d+)/.exec(x||'');if(k)try{sessionStorage.setItem(K,k[1])}catch(e){}return f.apply(this,arguments)};window.FG_ir.__ob=1},true);
+window.FGObra={
+/* tela: {atual():'OB…'|'', abre(ob):false se não existe, limpa(texto), dados():{ob,nome,cliente,cnpj}|null} */
+liga:function(t){tela=t;if(!ida)ult=t.atual()||'';if(guardada)trata(guardada);this.avisa();if(ida)setTimeout(function(){ida=''},1500)},
+/* avisa o Painel quando a obra aberta mudou aqui */
+avisa:function(){if(!tela||mudo)return;var o=tela.dados();if(!o||!o.ob||o.ob===ult)return;ult=o.ob;
+window.parent.postMessage({fonte:'fg-gestao',tipo:'obra',ob:o.ob,nome:o.nome||'',cliente:o.cliente||'',cnpj:o.cnpj||''},location.origin)}};
+/* voltar do navegador: a página volta como estava, e o Painel precisa saber qual obra é */
+window.addEventListener('pageshow',function(e){if(e.persisted&&tela){ult='';window.FGObra.avisa()}});
+}catch(e){}})();</script><!--/fg-obra-->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FG Gestão – Clientes e Projetos</title>
 <style>
@@ -359,15 +382,17 @@ var IC={
 var CHEV='<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="#5A6676" stroke-width="2.6"><path d="M9 6l6 6-6 6"/></svg>';
 
 /* ---------- estado ---------- */
-var S={sel:{t:'obra',id:'OB0001',cl:'CL0001'},aba:'financeiro',open:{},busca:'',soAnd:false,agrupar:true,pg:0,pgPar:0,edit:false};
+var S={sel:{t:'raiz'},aba:'financeiro',open:{},busca:'',soAnd:false,agrupar:true,pg:0,pgPar:0,edit:false};
 var HIST=[];
 function snap(){return JSON.stringify({sel:S.sel,aba:S.aba,busca:S.busca,soAnd:S.soAnd,agrupar:S.agrupar,pg:S.pg,open:S.open})}
 function marca(){HIST.push(snap());if(HIST.length>60)HIST.shift()}
 function inicial(){
   S.open={'F:and':1};
-  var o1=OB['OB0001']||D.obras.filter(function(o){return !o.arq})[0]||D.obras[0];S.sel=o1?{t:'obra',id:o1.id,cl:(o1.cls&&o1.cls[0])||''}:{t:'raiz'};S.aba='financeiro';S.busca='';S.soAnd=true;S.agrupar=true;S.pg=0;S.pgPar=0;S.edit=false;
-  document.getElementById('busca').value='';
+  var o1=window.FGObra?null:OB['OB0001']||D.obras.filter(function(o){return !o.arq})[0]||D.obras[0];S.sel=o1?{t:'obra',id:o1.id,cl:(o1.cls&&o1.cls[0])||''}:{t:'raiz'};S.aba='financeiro';S.busca='';S.soAnd=true;S.agrupar=true;S.pg=0;S.pgPar=0;S.edit=false;
+  document.getElementById('busca').value='';S.avisoObra='';
 }
+/* 1ª tela: a obra do endereço; dentro do Painel, sem obra, nenhuma fica selecionada (Ilacir 02/01/2027) */
+function primeira(){inicial();if(FG_OB&&OB[FG_OB]){S.sel={t:'obra',id:FG_OB,cl:OB[FG_OB].cls[0]};S.aba='obra'}desenha()}
 
 /* ---------- árvore (linhas visíveis, paginadas) ---------- */
 function casa(c){
@@ -484,17 +509,19 @@ function seleciona(a){
   S.edit=false;
   S.sel={t:a.t,id:a.id,cl:a.cl};S.aba=a.aba||S.aba;S.pgPar=0;
   if(a.t==='obra'){var pk=pastaDe(OB[a.id]);S.open['F:'+pk]=1;S.open['C:'+pk+':'+a.cl]=1;S.open['G:'+pk+':'+grupoDe(CL[a.cl])]=1}
-  desenha();avisaPainel();
+  desenha();
 }
 /* Ilacir 21/12 ("tem que coordenar com o Painel… Milano em cima, Natúria embaixo"): a obra aberta aqui é avisada ao Painel,
    e a obra escolhida no Painel abre aqui. Mensagem entre janelas: {fonte:'fg-gestao'|'fg-painel', tipo:'obra', ob, nome, cliente, cnpj}. */
-function avisaPainel(){try{if(window.parent===window||S.sel.t!=='obra')return;var o=OB[S.sel.id],c=CL[S.sel.cl]||{};if(AGUARDA.test(o.sit))return;   /* até a assinatura do contrato o Painel nem toma conhecimento (Ilacir 30/12) */
-  window.parent.postMessage({fonte:'fg-gestao',tipo:'obra',ob:o.id,nome:o.nome,cliente:c.nome||'',cnpj:c.doc||c.documento||''},'*')}catch(e){}}
-window.addEventListener('message',function(ev){var m=ev.data||{};if(m.fonte!=='fg-painel'||m.tipo!=='obra')return;if(formAberto())return;
-  var id=m.ob&&OB[m.ob]?m.ob:'';
-  if(!id&&m.nome){var n=function(x){return String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\b(ltda|me|spe|s\/?a|\d{4})\b/g,'').replace(/[^a-z0-9]+/g,' ').trim()},alvo=n(m.nome);
-    Object.keys(OB).forEach(function(k){if(!id&&(n(OB[k].nome)===alvo||n(OB[k].nome).indexOf(alvo)>=0||alvo.indexOf(n(OB[k].nome))>=0))id=k})}
-  if(id&&!(S.sel.t==='obra'&&S.sel.id===id))seleciona({t:'obra',id:id,cl:OB[id].cls[0],aba:'obra'})});
+/* Ilacir 02/01/2027: as duas telas mostram sempre a mesma obra. Quem escuta e avisa é o FGObra (tools/obraWeb.js), que só existe dentro do Painel.
+   Cliente com uma obra só vale como essa obra. Obra que espera a assinatura do contrato não é avisada (Ilacir 30/12). */
+function obraAberta(){if(S.sel.t==='obra')return OB[S.sel.id]||null;if(S.sel.t!=='cliente')return null;
+  var l=obrasDe(S.sel.id),a=l.filter(function(o){return !o.arq});return a.length===1?a[0]:!a.length&&l.length===1?l[0]:null}
+var OBRA_TELA={
+  atual:function(){var o=obraAberta();return o?o.id:''},
+  abre:function(ob){if(!OB[ob])return false;if(formAberto())return;seleciona({t:'obra',id:ob,cl:OB[ob].cls[0],aba:'obra'})},
+  limpa:function(t){if(formAberto()||S.edit)return;S.sel={t:'raiz'};S.aba='obra';S.avisoObra=t;desenha()},
+  dados:function(){var o=obraAberta(),c=o&&(CL[S.sel.cl]||CL[o.cls[0]])||{};return o&&!AGUARDA.test(o.sit)?{ob:o.id,nome:o.nome,cliente:c.nome,cnpj:c.doc||c.documento}:null}};
 
 /* ---------- painel direito ---------- */
 function abasDe(){
@@ -504,9 +531,15 @@ function abasDe(){
 function abasObra(){
   return [['obra','Projeto'],['cliente','Cliente'],['contrato','Contrato'],['financeiro','Parcelas e Recebimentos'],['notas','Notas Fiscais'],['contatos','Contatos'],['documentos','Documentos'],['emails','E-mails'],['tickets','Tickets'],['historico','Histórico'],['arquivo','Arquivo']];
 }
+function semObra(){
+  document.getElementById('head').innerHTML='<div style="display:flex;flex-direction:column;gap:1px;min-width:0"><span class="crumb">Clientes e Projetos</span><span class="headtitle">Nenhuma obra selecionada</span></div>';
+  ['pgbarAc','kpis','tabs'].forEach(function(i){document.getElementById(i).innerHTML=''});
+  document.getElementById('pane').innerHTML='<div class="info" style="font-size:16px">'+esc(S.avisoObra||'Escolha uma obra na lista à esquerda ou no alto do Painel.')+'</div>';
+}
 function desenhaPainel(){
-  var c=CL[S.sel.cl],o=S.sel.t==='obra'?OB[S.sel.id]:null;
-  var ab=abasDe();if(!ab.some(function(a){return a[0]===S.aba}))S.aba=ab[0][0];
+  var rz=S.sel.t==='raiz';if(rz&&S.aba!=='arquivo'){semObra();return}
+  var c=rz?D.clientes[0]||{}:CL[S.sel.cl],o=S.sel.t==='obra'?OB[S.sel.id]:null;
+  var ab=rz?[['arquivo','Arquivo']]:abasDe();if(!ab.some(function(a){return a[0]===S.aba}))S.aba=ab[0][0];
   var t=o?tot(parcDe(o,c.id),o.cls.length>1?0:o.contrato):totCliente(c);
   // cabeçalho
   var crumb='Clientes › '+(c.grupo?'Grupo '+esc(c.grupo):grupoDe(c))+' › '+esc(c.nome)+(o?' › Projetos':'');
@@ -1023,13 +1056,13 @@ function desenhaToolbar(){
    ['nc','Novo Cliente','novo',function(){novo('cliente')},SV.mais],['no','Novo Projeto','novo',function(){novo('obra')},SV.mais],['ed','Editar','',editar,SV.lapis]];
   var tb=document.getElementById('toolbar');tb.innerHTML='';
   B.forEach(function(b){var e=document.createElement('button');e.type='button';e.className='tb '+b[2];e.innerHTML=b[4]+'<span>'+b[1]+'</span>';e.onclick=b[3];
-    var oa=ob&&OB[S.sel.id].arq;if((b[0]==='nf'&&!ob)||((b[0]==='rec'||b[0]==='nf')&&oa))e.disabled=true;if(b[0]==='ed'&&oa)e.disabled=true;if(b[0]==='voltar'&&!HIST.length&&!FG_VT)e.disabled=true;tb.appendChild(e)});
+    var oa=ob&&OB[S.sel.id].arq;if((b[0]==='nf'&&!ob)||((b[0]==='rec'||b[0]==='nf')&&oa))e.disabled=true;if(b[0]==='ed'&&(oa||S.sel.t==='raiz'))e.disabled=true;if(b[0]==='voltar'&&!HIST.length&&!FG_VT)e.disabled=true;tb.appendChild(e)});
 }
 function voltar(){
   if(S.edit){descartar(voltar);return}
   if(!HIST.length&&FG_VT){FG_volta();return}
   if(!HIST.length){document.getElementById('tree').innerHTML='<div style="padding:12px;color:#5A6676">Carregando…</div>';
-google.script.run.withSuccessHandler(function(d){aplica(d);inicial();if(FG_OB&&OB[FG_OB]){S.sel={t:'obra',id:FG_OB,cl:OB[FG_OB].cls[0]};S.aba='obra'}desenha()}).withFailureHandler(function(e){document.getElementById('tree').innerHTML='<div style="padding:12px;color:#8E2A1F">'+esc(e.message||e)+'</div>'}).pjCarregar();return}
+google.script.run.withSuccessHandler(function(d){aplica(d);primeira()}).withFailureHandler(function(e){document.getElementById('tree').innerHTML='<div style="padding:12px;color:#8E2A1F">'+esc(e.message||e)+'</div>'}).pjCarregar();return}
   var s=JSON.parse(HIST.pop());S.sel=s.sel;S.aba=s.aba;S.busca=s.busca;S.soAnd=s.soAnd;S.agrupar=s.agrupar;S.pg=s.pg;S.open=s.open;S.edit=false;S.pgPar=0;
   document.getElementById('busca').value=S.busca;desenha();
 }
@@ -1059,6 +1092,7 @@ function juntaHead(){var h=document.getElementById('head'),k=document.getElement
 function desenha(){setTimeout(juntaHead,0);
   document.querySelector('#chGrp .sw').classList.toggle('on',S.agrupar);
   desenhaToolbar();desenhaArvore();mostraSelecao();desenhaPainel();
+  if(window.FGObra)FGObra.avisa();
 }
 window.addEventListener('resize',function(){desenhaPainel()});
 /* divisor arrastável entre a árvore e o painel (como no Windows); a largura fica guardada neste navegador */
@@ -1073,7 +1107,7 @@ window.addEventListener('resize',function(){desenhaPainel()});
   d.addEventListener('dblclick',function(){b.style.removeProperty('--larg');try{localStorage.removeItem('fgArvoreLarg')}catch(e){}desenhaPainel()});
 })();
 document.getElementById('tree').innerHTML='<div style="padding:12px;color:#5A6676">Carregando…</div>';
-google.script.run.withSuccessHandler(function(d){aplica(d);inicial();if(FG_OB&&OB[FG_OB]){S.sel={t:'obra',id:FG_OB,cl:OB[FG_OB].cls[0]};S.aba='obra'}desenha()}).withFailureHandler(function(e){document.getElementById('tree').innerHTML='<div style="padding:12px;color:#8E2A1F">'+esc(e.message||e)+'</div>'}).pjCarregar();
+google.script.run.withSuccessHandler(function(d){aplica(d);primeira();if(window.FGObra)FGObra.liga(OBRA_TELA)}).withFailureHandler(function(e){document.getElementById('tree').innerHTML='<div style="padding:12px;color:#8E2A1F">'+esc(e.message||e)+'</div>'}).pjCarregar();
 </script>
 <script>
 /* Ilacir 10/11 18:37: painel bloqueia depois de X minutos sem mouse e teclado; volta com a senha de 8 dígitos (Configurações › Bloqueio de Tela) */
