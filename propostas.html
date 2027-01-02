@@ -17,6 +17,29 @@ var u=new URL(location.href);u.searchParams.set('v',sha);location.replace(u.toSt
 }).catch(function(){})}
 ver();document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')ver()});
 }catch(e){}})();</script><!--/fg-versao-->
+<!--fg-obra--><script>(function(){try{
+if(window.parent===window)return;
+var K='fgObIda',tela=null,guardada=null,ult='',mudo=false,ida='',SEM='Edifício ainda não ligado a uma obra. Use Ligar ao Gestão, no alto.';
+/* ida: o usuário clicou, dentro do Gestão, para abrir outra obra em outra tela; vale a dele, não a que o Painel repete ao trocar de tela */
+try{ida=sessionStorage.getItem(K)||'';sessionStorage.removeItem(K)}catch(e){}
+if(ida&&new URLSearchParams(location.search).get('ob')!==ida)ida='';
+function trata(m){var ob=String(m.ob||'').trim(),r;if(!ob&&!String(m.nome||'').trim())return;if(ida&&ob!==ida)return;
+if(ob&&tela.atual()===ob){ult=ob;return}
+mudo=true;try{r=ob?tela.abre(ob):false;if(r===false){tela.limpa(ob?'A obra '+ob+' não foi encontrada no Gestão.':SEM);ult=''}else ult=ob}finally{mudo=false}}
+window.addEventListener('message',function(ev){var m=ev.data;if(!m||m.fonte!=='fg-painel'||m.tipo!=='obra'||ev.source!==window.parent||ev.origin!==location.origin)return;
+guardada=m;if(tela)trata(m)});
+/* marca a ida em toda troca de tela que leva a obra no endereço */
+document.addEventListener('click',function(){var f=window.FG_ir;if(typeof f!=='function'||f.__ob)return;
+window.FG_ir=function(p,x,s){var k=/[?&]ob=(OB\d+)/.exec(x||'');if(k)try{sessionStorage.setItem(K,k[1])}catch(e){}return f.apply(this,arguments)};window.FG_ir.__ob=1},true);
+window.FGObra={
+/* tela: {atual():'OB…'|'', abre(ob):false se não existe, limpa(texto), dados():{ob,nome,cliente,cnpj}|null} */
+liga:function(t){tela=t;if(!ida)ult=t.atual()||'';if(guardada)trata(guardada);this.avisa();if(ida)setTimeout(function(){ida=''},1500)},
+/* avisa o Painel quando a obra aberta mudou aqui */
+avisa:function(){if(!tela||mudo)return;var o=tela.dados();if(!o||!o.ob||o.ob===ult)return;ult=o.ob;
+window.parent.postMessage({fonte:'fg-gestao',tipo:'obra',ob:o.ob,nome:o.nome||'',cliente:o.cliente||'',cnpj:o.cnpj||''},location.origin)}};
+/* voltar do navegador: a página volta como estava, e o Painel precisa saber qual obra é */
+window.addEventListener('pageshow',function(e){if(e.persisted&&tela){ult='';window.FGObra.avisa()}});
+}catch(e){}})();</script><!--/fg-obra-->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FG Gestão – Propostas e Contratos</title>
 <style>
@@ -691,7 +714,7 @@ function abrirModal(t,b,bt){document.getElementById('mt').textContent=t;document
 function fecharModal(){document.getElementById('modal').classList.remove('on')}
 document.addEventListener('keydown',function(e){if(e.key==='Escape')fecharModal()});
 document.getElementById('busca').addEventListener('input',function(){S.busca=this.value.trim();S.pg=0;desenhaArvore();desenhaPainel()});
-function desenha(){desenhaToolbar();desenhaArvore();desenhaPainel()}
+function desenha(){desenhaToolbar();desenhaArvore();desenhaPainel();if(window.FGObra)FGObra.avisa()}
 window.addEventListener('resize',function(){desenhaPainel()});
 (function(){var d=document.getElementById('divisor'),b=document.querySelector('.body'),arr=false;
 function aplica(w){w=Math.max(260,Math.min(w,Math.round(window.innerWidth*0.6)));b.style.setProperty('--larg',w+'px');return w}
@@ -703,6 +726,17 @@ d.addEventListener('dblclick',function(){b.style.removeProperty('--larg');try{lo
 /* vindo de Clientes e Projetos › Abrir Contrato: ?ct=CT-004-2026 */
 (function(){try{var id=new URLSearchParams(location.search).get('ct');if(id&&cById(id))S.sel={t:'ct',id:id}}catch(e){}})();
 desenha();
+/* Ilacir 02/01/2027: dentro do Painel, abre o contrato (ou a proposta) da obra que está no alto dele, e avisa quando abre o de outra (FGObra: tools/obraWeb.js) */
+function obsDe(x){return String(x||'').split(/[;,]\s*/).filter(Boolean)}
+function obraSel(){var s=S.sel,c=s.t==='ct'?cById(s.id):null,p=s.t==='prop'?pById(s.id):null,l=c?obsDe(c.ob):p?obsDe(p.obId):[];return {l:l,c:c,p:p||(c&&PROPOSTAS.filter(function(x){return x.ct===c.id})[0])}}
+var _pnObra=desenhaPainel;desenhaPainel=function(){_pnObra();var p=document.getElementById('pane');if(!S.avisoOb||S.sel.t!=='contratos'||p.querySelector('.avOb'))return;var n=document.createElement('div');n.className='info avOb';n.textContent=S.avisoOb;p.insertBefore(n,p.firstChild)};
+if(window.FGObra)FGObra.liga({
+  atual:function(){var l=obraSel().l,u=S.obPainel;return l.indexOf(u)>=0?u:l[0]||''},
+  abre:function(ob){if(E||M)return;S.obPainel=ob;S.avisoOb='';if(obraSel().l.indexOf(ob)>=0)return;
+    var c=CONTRATOS.filter(function(x){return obsDe(x.ob).indexOf(ob)>=0})[0],p=!c&&PROPOSTAS.filter(function(x){return x.obId===ob})[0];
+    if(c||p){sel(c?{t:'ct',id:c.id}:{t:'prop',id:p.id});return}sel({t:'contratos'});toast('Esta obra ainda não tem contrato nem proposta no Gestão.')},
+  limpa:function(t){if(E||M)return;S.obPainel='';S.avisoOb=t;sel({t:'contratos'})},
+  dados:function(){var o=obraSel(),p=o.p;if(!o.l.length||(p&&(p.aguarda==='sim'||p.liberadaEm)&&!p.painelEm))return null;return {ob:this.atual(),nome:o.c?o.c.nome:p.obra,cliente:o.c?o.c.cli:p.cli}}});
 
 /* PRÉVIA 05/11 — sem botão gigante: as ações do formulário sobem para a linha de botões de cima (Ilacir 00:46) */
 function FG_acoesTopo(){var tb=document.getElementById('toolbar');if(!tb)return;[].slice.call(tb.querySelectorAll('.tb.ext')).forEach(function(e){e.remove()});
