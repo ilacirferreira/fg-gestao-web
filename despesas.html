@@ -2,6 +2,29 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<!--fg-obra--><script>(function(){try{
+if(window.parent===window)return;
+var K='fgObIda',tela=null,guardada=null,ult='',mudo=false,ida='',SEM='Edifício ainda não ligado a uma obra. Use Ligar ao Gestão, no alto.';
+/* ida: o usuário clicou, dentro do Gestão, para abrir outra obra em outra tela; vale a dele, não a que o Painel repete ao trocar de tela */
+try{ida=sessionStorage.getItem(K)||'';sessionStorage.removeItem(K)}catch(e){}
+if(ida&&new URLSearchParams(location.search).get('ob')!==ida)ida='';
+function trata(m){var ob=String(m.ob||'').trim(),r;if(!ob&&!String(m.nome||'').trim())return;if(ida&&ob!==ida)return;
+if(ob&&tela.atual()===ob){ult=ob;return}
+mudo=true;try{r=ob?tela.abre(ob):false;if(r===false){tela.limpa(ob?'A obra '+ob+' não foi encontrada no Gestão.':SEM);ult=''}else ult=ob}finally{mudo=false}}
+window.addEventListener('message',function(ev){var m=ev.data;if(!m||m.fonte!=='fg-painel'||m.tipo!=='obra'||ev.source!==window.parent||ev.origin!==location.origin)return;
+guardada=m;if(tela)trata(m)});
+/* marca a ida em toda troca de tela que leva a obra no endereço */
+document.addEventListener('click',function(){var f=window.FG_ir;if(typeof f!=='function'||f.__ob)return;
+window.FG_ir=function(p,x,s){var k=/[?&]ob=(OB\d+)/.exec(x||'');if(k)try{sessionStorage.setItem(K,k[1])}catch(e){}return f.apply(this,arguments)};window.FG_ir.__ob=1},true);
+window.FGObra={
+/* tela: {atual():'OB…'|'', abre(ob):false se não existe, limpa(texto), dados():{ob,nome,cliente,cnpj}|null} */
+liga:function(t){tela=t;if(!ida)ult=t.atual()||'';if(guardada)trata(guardada);this.avisa();if(ida)setTimeout(function(){ida=''},1500)},
+/* avisa o Painel quando a obra aberta mudou aqui */
+avisa:function(){if(!tela||mudo)return;var o=tela.dados();if(!o||!o.ob||o.ob===ult)return;ult=o.ob;
+window.parent.postMessage({fonte:'fg-gestao',tipo:'obra',ob:o.ob,nome:o.nome||'',cliente:o.cliente||'',cnpj:o.cnpj||''},location.origin)}};
+/* voltar do navegador: a página volta como estava, e o Painel precisa saber qual obra é */
+window.addEventListener('pageshow',function(e){if(e.persisted&&tela){ult='';window.FGObra.avisa()}});
+}catch(e){}})();</script><!--/fg-obra-->
 <!--fg-versao--><script>(function(){try{
 var R='ilacirferreira/fg-gestao-web',pg=(location.pathname.split('/').pop()||'index.html'),
 ss=function(k,v){try{if(v===undefined)return sessionStorage.getItem(k);sessionStorage.setItem(k,v)}catch(e){}},
