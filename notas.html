@@ -17,6 +17,29 @@ var u=new URL(location.href);u.searchParams.set('v',sha);location.replace(u.toSt
 }).catch(function(){})}
 ver();document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')ver()});
 }catch(e){}})();</script><!--/fg-versao-->
+<!--fg-obra--><script>(function(){try{
+if(window.parent===window)return;
+var K='fgObIda',tela=null,guardada=null,ult='',mudo=false,ida='',SEM='Edifício ainda não ligado a uma obra. Use Ligar ao Gestão, no alto.';
+/* ida: o usuário clicou, dentro do Gestão, para abrir outra obra em outra tela; vale a dele, não a que o Painel repete ao trocar de tela */
+try{ida=sessionStorage.getItem(K)||'';sessionStorage.removeItem(K)}catch(e){}
+if(ida&&new URLSearchParams(location.search).get('ob')!==ida)ida='';
+function trata(m){var ob=String(m.ob||'').trim(),r;if(!ob&&!String(m.nome||'').trim())return;if(ida&&ob!==ida)return;
+if(ob&&tela.atual()===ob){ult=ob;return}
+mudo=true;try{r=ob?tela.abre(ob):false;if(r===false){tela.limpa(ob?'A obra '+ob+' não foi encontrada no Gestão.':SEM);ult=''}else ult=ob}finally{mudo=false}}
+window.addEventListener('message',function(ev){var m=ev.data;if(!m||m.fonte!=='fg-painel'||m.tipo!=='obra'||ev.source!==window.parent||ev.origin!==location.origin)return;
+guardada=m;if(tela)trata(m)});
+/* marca a ida em toda troca de tela que leva a obra no endereço */
+document.addEventListener('click',function(){var f=window.FG_ir;if(typeof f!=='function'||f.__ob)return;
+window.FG_ir=function(p,x,s){var k=/[?&]ob=(OB\d+)/.exec(x||'');if(k)try{sessionStorage.setItem(K,k[1])}catch(e){}return f.apply(this,arguments)};window.FG_ir.__ob=1},true);
+window.FGObra={
+/* tela: {atual():'OB…'|'', abre(ob):false se não existe, limpa(texto), dados():{ob,nome,cliente,cnpj}|null} */
+liga:function(t){tela=t;if(!ida)ult=t.atual()||'';if(guardada)trata(guardada);this.avisa();if(ida)setTimeout(function(){ida=''},1500)},
+/* avisa o Painel quando a obra aberta mudou aqui */
+avisa:function(){if(!tela||mudo)return;var o=tela.dados();if(!o||!o.ob||o.ob===ult)return;ult=o.ob;
+window.parent.postMessage({fonte:'fg-gestao',tipo:'obra',ob:o.ob,nome:o.nome||'',cliente:o.cliente||'',cnpj:o.cnpj||''},location.origin)}};
+/* voltar do navegador: a página volta como estava, e o Painel precisa saber qual obra é */
+window.addEventListener('pageshow',function(e){if(e.persisted&&tela){ult='';window.FGObra.avisa()}});
+}catch(e){}})();</script><!--/fg-obra-->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FG Gestão – Notas Fiscais</title>
 <style>
@@ -394,7 +417,7 @@ var ANOS=[];N.forEach(function(n){if(n.a&&ANOS.indexOf(n.a)<0)ANOS.push(n.a)});A
 var FGV=0;window.__fgQuieto=function(){if(S.modo==='lista')return false;FGV=1;return true};
 var S={ano:ANOS[0]||new Date().getFullYear(),pg:0,q:'',modo:'lista',escolher:'',PT:10,f:{}};
 var PEND={'a receber':1,'atrasada':1,'sem baixa':1,'a cancelar':1};
-function filtradas(){var q=S.q.toLowerCase();return N.filter(function(n){if(S.filtro&&!(PEND[n.sit]&&!n.teste))return false;if(S.filtro&&!q)return true;if(q)return ('nf '+n.n+' '+n.cln+' '+n.obn+' '+n.doc+' '+num(n.bruto)).toLowerCase().indexOf(q)>=0;return n.a===S.ano})}
+function filtradas(){var q=S.q.toLowerCase();return N.filter(function(n){if(S.filtro&&!(PEND[n.sit]&&!n.teste))return false;if(S.filtro&&!q)return true;if(S.fob&&!q)return n.ob===S.fob;if(q)return ('nf '+n.n+' '+n.cln+' '+n.obn+' '+n.doc+' '+num(n.bruto)).toLowerCase().indexOf(q)>=0;return n.a===S.ano})}
 function morta(n){return n.sit==='cancelada'||n.sit==='substituida'}
 function tagNF(n){
   if(S.filtro){if(n.sit==='a cancelar')return '<span class="tg ca">A Cancelar</span>';if(n.sit==='sem baixa')return '<span class="tg cz">Sem Baixa</span>';return n.atr?'<span class="tg ca">Atrasada '+n.atr+' dias</span>':'<span class="tg ok">A Receber</span>'}
@@ -419,7 +442,7 @@ function desenhaAcoes(){var t=document.getElementById('toolbar'),q=document.getE
   var ia=ANOS.indexOf(S.ano),c={};N.forEach(function(n){c[n.a]=(c[n.a]||0)+1});
   t.innerHTML=b.map(function(x){return '<button class="tb '+x[2]+'" onclick="'+x[1]+'">'+x[0]+'</button>'}).join('')+
   '<div class="busca"><input id="q" placeholder="Buscar nº, cliente, projeto, CNPJ/CPF" value="'+esc(S.q)+'" oninput="S.q=this.value.trim();S.pg=0;if(S.modo!==\'lista\'&&!S.escolher)S.modo=\'lista\';tudo()"></div>'+
-  '<div class="anos"><button title="Ano anterior" '+(ia<ANOS.length-1?'':'disabled')+' onclick="S.ano=ANOS['+(ia+1)+'];S.pg=0;S.q=\'\';S.filtro=false;tudo()">‹</button><b>'+(S.filtro?'A Receber <span>('+filtradas().length+')</span>':S.q?'Busca':S.ano+' <span>('+(c[S.ano]||0)+')</span>')+'</b><button title="Ano seguinte" '+(ia>0?'':'disabled')+' onclick="S.ano=ANOS['+(ia-1)+'];S.pg=0;S.q=\'\';S.filtro=false;tudo()">›</button></div>';
+  '<div class="anos"><button title="Ano anterior" '+(ia<ANOS.length-1?'':'disabled')+' onclick="S.ano=ANOS['+(ia+1)+'];S.pg=0;S.q=\'\';S.fob=\'\';S.filtro=false;tudo()">‹</button><b>'+(S.filtro?'A Receber <span>('+filtradas().length+')</span>':S.q?'Busca':S.fob?'Obra <span>('+filtradas().length+')</span>':S.ano+' <span>('+(c[S.ano]||0)+')</span>')+'</b><button title="Ano seguinte" '+(ia>0?'':'disabled')+' onclick="S.ano=ANOS['+(ia-1)+'];S.pg=0;S.q=\'\';S.fob=\'\';S.filtro=false;tudo()">›</button></div>';
   if(foco){var x=document.getElementById('q');x.focus();x.setSelectionRange(x.value.length,x.value.length)}}
 function javi(){D.visto=Date.now();desenhaAcoes();google.script.run.withFailureHandler(function(e){toast('Não gravou: '+(e&&e.message||e))}).nfnAvisoVisto()}
 function desenhaAnos(){}
@@ -431,7 +454,8 @@ function desenhaLista(){var ls=filtradas(),tp=Math.max(1,Math.ceil(ls.length/S.P
   /* Ilacir 12/11 19:22: faixa da fila de novas tentativas retirada (emissão automática suspensa) */
   var pr=(D.proc||[]);if(pr.length&&!S.escolher){var pe=pr.filter(function(x){return x.status!=='cancelando'}),pc=pr.filter(function(x){return x.status==='cancelando'}),nm=function(l){return l.map(function(x){return esc(x.tomador)+' (R$ '+esc(String(x.valor).replace('.',','))+', '+esc(String(x.quando).slice(0,5))+')'}).join('; ')};
     faixa+='<div class="faixa"><span><b>'+(pe.length?(pe.length>1?pe.length+' notas em processamento no GDF':'1 nota em processamento no GDF')+'</b>: '+nm(pe):'')+(pe.length&&pc.length?' · <b>':'')+(pc.length?(pc.length>1?pc.length+' cancelamentos em processamento':'1 cancelamento em processamento')+'</b>: '+nm(pc):'')+'. O Gestão acompanha sozinho.</span><span class="sp"></span><button class="pb" onclick="abrir(\'avisos\')">Ver e Consultar</button></div>'}
-  var h=faixa+'<div class="grade" id="grade">'+(pag.length?pag.map(cardNF).join(''):'<div class="msg" style="grid-column:span 2">Nenhuma nota'+(S.q?' com "'+esc(S.q)+'"':'')+'.</div>')+'</div>';
+  if(!S.q&&!S.filtro)faixa=(S.fob?'<div class="faixa"><b>Só a obra '+esc(S.fobn||S.fob)+'</b><span class="sp"></span><button class="pb cz" onclick="S.fob=\'\';S.pg=0;tudo()">Ver Todas</button></div>':S.avisoOb?'<div class="faixa"><b>'+esc(S.avisoOb)+'</b></div>':'')+faixa;
+  var h=faixa+'<div class="grade" id="grade">'+(pag.length?pag.map(cardNF).join(''):'<div class="msg" style="grid-column:span 2">Nenhuma nota'+(S.fob&&!S.q?' desta obra':'')+(S.q?' com "'+esc(S.q)+'"':'')+'.</div>')+'</div>';
   var semPdf=N.filter(function(n){return !n.pdf&&n.n<151}).length;
   h+='<div class="pags">'+''+'<button class="pg" '+(S.pg?'':'disabled')+' onclick="S.pg=0;tudo()">«</button><button class="pg" '+(S.pg?'':'disabled')+' onclick="S.pg--;tudo()">‹</button> Página <b>'+(S.pg+1)+'</b> de <b>'+tp+'</b> ('+(ls.length?(S.pg*S.PT+1)+'–'+Math.min(ls.length,S.pg*S.PT+S.PT):0)+' de '+ls.length+') <button class="pg" '+(S.pg<tp-1?'':'disabled')+' onclick="S.pg++;tudo()">›</button><button class="pg" '+(S.pg<tp-1?'':'disabled')+' onclick="S.pg='+(tp-1)+';tudo()">»</button></div>';
   return h}
@@ -439,7 +463,7 @@ function cabe(){setTimeout(function(){try{FG_cabeNomes(document.getElementById('
   var c=cs[0],ne=0;[].forEach.call(c.children,function(x){ne+=x.offsetHeight});ne+=12+(c.children.length-1)*3;var k=Math.max(0.75,Math.min(1,c.clientHeight/ne));g.style.setProperty('--k',k.toFixed(3));
   var n=0;while(n++<6&&k>0.75&&cs.some(function(x){return x.scrollHeight>x.clientHeight+1})){k-=0.04;g.style.setProperty('--k',k.toFixed(3))}}
 function tudo(){desenhaAcoes();desenhaAnos();var a=document.getElementById('area');
-  if(S.modo==='lista'){a.innerHTML=desenhaLista();cabe()}else a.innerHTML=PAINEIS[S.modo]();cabeForm()}
+  if(S.modo==='lista'){a.innerHTML=desenhaLista();cabe()}else a.innerHTML=PAINEIS[S.modo]();cabeForm();if(window.FGObra)FGObra.avisa()}
 function cabeForm(){var a=document.getElementById('area');[].forEach.call(a.querySelectorAll('.prev'),function(p){var f=15;p.style.fontSize='';while(a.scrollHeight>a.clientHeight+1&&f>11){f-=0.5;p.style.fontSize=f+'px'}})}
 window.addEventListener('resize',function(){tudo()});
 /* Ilacir 21/12: vindo do projeto (Emitir NF desta parcela) abre a emissão direto na parcela */
@@ -607,6 +631,12 @@ function issGerar(){var f=N.filter(function(n){return n.link&&!n.pdf&&!ISS_TENTO
     google.script.run.withSuccessHandler(function(r){if(r.pdf){f.pdf=r.pdf;tudo()}toast(r.msg);issGerar()}).withFailureHandler(function(e){toast('NF '+f.n+': '+(e&&e.message||e));issGerar()}).nfnPdfDeHtml(f.n,h)})
   .withFailureHandler(function(e){toast('NF '+f.n+': '+(e&&e.message||e));issGerar()}).nfnIssHtml(f.n)}
 tudo();
+/* Ilacir 02/01/2027: dentro do Painel, a lista abre só com a obra que está no alto dele (FGObra: tools/obraWeb.js) */
+if(window.FGObra)FGObra.liga({
+  atual:function(){return S.modo==='form'?(S.f||{}).ob||'':S.fob||''},
+  abre:function(ob){if(S.modo!=='lista'||S.escolher||S.filtro||S.q)return;var x=N.filter(function(n){return n.ob===ob})[0];S.fob=ob;S.avisoOb='';S.fobn=x?x.obn:ob;S.pg=0;tudo()},
+  limpa:function(t){if(S.modo!=='lista')return;S.fob='';S.avisoOb=t;S.pg=0;tudo()},
+  dados:function(){return S.modo==='form'&&S.f&&S.f.ob&&!/^PV/.test(S.f.cl||'')?{ob:S.f.ob,nome:S.f.obn,cliente:S.f.nome,cnpj:S.f.doc}:null}});
 
 /* PRÉVIA 05/11 — sem botão gigante: as ações do formulário sobem para a linha de botões de cima (Ilacir 00:46) */
 function FG_acoesTopo(){var tb=document.getElementById('toolbar');if(!tb)return;[].slice.call(tb.querySelectorAll('.tb.ext')).forEach(function(e){e.remove()});
